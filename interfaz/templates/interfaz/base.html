@@ -1,0 +1,13 @@
+{% load static %}<!doctype html>
+<html lang="es" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CENTINELA · {% block titulo %}{% endblock %}</title>
+<link rel="stylesheet" href="{% static 'interfaz/css/centinela.css' %}">
+</head>
+<body>
+<div class="stage" id="stage"><div class="ct-frame"><aside class="ct-sidebar"><div class="ct-brand"><svg class="ct-mark" viewBox="0 0 40 40" aria-hidden="true"><rect class="mark-bg" width="40" height="40" rx="9"/><path d="M20 6.500C28.500 11 31.500 18.500 20 33.500 8.500 18.500 11.500 11 20 6.500Z" transform="rotate(45 20 20)" class="mark-fg"/><circle cx="20" cy="20" r="5.200" class="mark-bg"/><circle cx="20" cy="20" r="2" class="mark-fg"/></svg><span class="ct-wordmark">CENTINELA</span></div><nav class="ct-nav" aria-label="Principal"><a class="ct-nav-item" href="{% url 'interfaz:inicio' %}"{% if seccion == 'inicio' %} aria-current="page"{% endif %}><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/></svg><span>Inicio</span></a><a class="ct-nav-item" href="{% url 'interfaz:zonas' %}"{% if seccion == 'zonas' %} aria-current="page"{% endif %}><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg><span>Zonas</span></a><a class="ct-nav-item" href="{% url 'interfaz:cargas' %}"{% if seccion == 'cargas' %} aria-current="page"{% endif %}><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5"/><path d="M7.5 9.5 12 5l4.5 4.5"/><path d="M4.5 15.5v3A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5v-3"/></svg><span>Cargas</span></a><a class="ct-nav-item" href="{% url 'interfaz:reportes' %}"{% if seccion == 'reportes' %} aria-current="page"{% endif %}><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16"/><path d="M7 20v-6"/><path d="M12 20V6"/><path d="M17 20v-9"/></svg><span>Reportes</span></a></nav></aside>{% block contenido %}{% endblock %}</div></div>
+<script src="{% static 'interfaz/js/escala.js' %}"></script>
+</body>
+</html>
