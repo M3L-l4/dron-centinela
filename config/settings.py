@@ -117,6 +117,13 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 
+# Imágenes subidas desde la pantalla Cargas
+MEDIA_URL = 'media/'
+MEDIA_ROOT = BASE_DIR / 'media'
+
+# Un vuelo interior trae unas 140 imágenes; el límite por defecto de Django es 100.
+DATA_UPLOAD_MAX_NUMBER_FILES = 1000
+
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration

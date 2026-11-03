@@ -58,8 +58,8 @@
 
 /* CENTINELA: estilos de componentes. Cada valor viene de tokens.css; aquí no se declaran colores ni tamaños propios. */
 
-/* Marco de pantalla (1440 x 1024) */
-.ct-frame{box-sizing:border-box;width:1440px;height:1024px;display:flex;background:var(--bg);color:var(--ink);font:var(--text-body);overflow:hidden;-webkit-font-smoothing:antialiased}
+/* Marco de pantalla: ocupa toda la ventana (pensado para 1280 a 1920 px de ancho) */
+.ct-frame{box-sizing:border-box;width:100%;min-height:100vh;display:flex;background:var(--bg);color:var(--ink);font:var(--text-body);-webkit-font-smoothing:antialiased}
 .ct-frame *{box-sizing:border-box}
 :where(.ct-frame) :where(h1,h2,h3,p,dl,dt,dd,ul){margin:0;padding:0}
 .ct-frame ul{list-style:none}
@@ -73,7 +73,7 @@
 .ct-mark .mark-fg{fill:var(--on-brand)}
 
 /* Menú lateral */
-.ct-sidebar{width:232px;flex:none;background:var(--sidebar);color:var(--on-sidebar);display:flex;flex-direction:column;padding:var(--space-5) var(--space-4)}
+.ct-sidebar{width:232px;flex:none;background:var(--sidebar);color:var(--on-sidebar);display:flex;flex-direction:column;padding:var(--space-5) var(--space-4);position:sticky;top:0;height:100vh}
 .ct-brand{display:flex;align-items:center;gap:var(--space-3);padding:0 var(--space-2);margin-bottom:var(--space-6)}
 .ct-brand .ct-mark{width:36px;height:36px;flex:none}
 .ct-wordmark{font:var(--text-heading);font-weight:700;letter-spacing:.08em}
@@ -231,9 +231,7 @@
 .ct-table tbody tr:nth-child(even) td{background:var(--surface-alt)}
 .ct-table .num{text-align:right;font-variant-numeric:tabular-nums}
 
-/* Prototipo: una pantalla a la vez, escalada al ancho de la ventana */
 html,body{margin:0;background:var(--bg)}
-.stage{width:1440px;height:1024px;transform-origin:0 0}
 
 .ct-nav-item,[data-go]{cursor:pointer;text-decoration:none}
 .ct-nav-item:not([aria-current=page]):hover{background:var(--sidebar-active)}
@@ -241,3 +239,53 @@ html,body{margin:0;background:var(--bg)}
 
 /* Añadido para Django: "Ver detalle" ahora es un enlace (<a>) y no un botón */
 a.ct-btn{text-decoration:none}
+
+/* Fase 1: layout de escritorio (1280 a 1920 px) */
+.ct-aside{width:clamp(340px,22vw,420px);flex:none}
+.ct-aside--zona{width:clamp(360px,24vw,440px)}
+.ct-aside .ct-page-title{white-space:nowrap}
+.ct-map{max-height:max(520px,calc(100vh - 290px))}
+@media (max-width:1439px){
+  .ct-card-head{flex-wrap:wrap;row-gap:var(--space-2)}
+  .ct-aside:not(.ct-aside--zona){width:300px}
+  .ct-kpi{height:auto;min-height:124px}
+  .ct-kpi-note{white-space:normal}
+  .ct-alert-thumb{width:136px;height:88px}
+  .ct-alert-head{flex-wrap:wrap;row-gap:var(--space-1)}
+}
+
+/* Fotografía: fondo como imagen y detecciones encima */
+.ct-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.ct-photo svg{position:absolute;inset:0}
+.ct-photo--panel{aspect-ratio:312/168;flex:none}
+
+/* Mapa: zonas que se pueden elegir */
+.ct-map .zone{cursor:pointer;outline:none}
+.ct-map .zone:not([aria-current]) .sel{fill:transparent;stroke:none}
+.ct-map .zone:not([aria-current]):hover .sel{fill:var(--surface-alt);stroke:var(--border-strong);stroke-width:1}
+.ct-map .zone:focus-visible .sel{stroke:var(--select);stroke-width:3;stroke-dasharray:6 4}
+.ct-chip--danger{border-color:var(--status-danger);background:var(--status-danger-soft);color:var(--status-danger-ink)}
+
+/* Carga de imágenes */
+.ct-oculto{position:absolute;width:1px;height:1px;margin:0;opacity:0;overflow:hidden;clip-path:inset(50%)}
+.ct-drop--activa{border-color:var(--brand);background:var(--brand-soft)}
+label.ct-btn,button.ct-btn{cursor:pointer}
+.ct-btn:disabled{opacity:.5;cursor:not-allowed}
+.ct-btn:focus-visible,label.ct-btn:focus-visible,.ct-link:focus-visible{outline:3px solid var(--select);outline-offset:2px}
+.ct-input input{flex:1;min-width:0;border:0;padding:0;background:none;font:inherit;color:inherit;outline:none}
+.ct-input:focus-within{outline:3px solid var(--select);outline-offset:2px}
+.ct-seg label{display:flex;align-items:center;padding:0 var(--space-4);font:var(--text-body);white-space:nowrap;cursor:pointer}
+.ct-seg label:has(:checked){background:var(--brand);color:var(--on-brand);font:var(--text-body-strong)}
+.ct-seg label:has(:focus-visible){outline:3px solid var(--select);outline-offset:-3px}
+.ct-seg input{position:absolute;width:1px;height:1px;margin:0;opacity:0}
+.ct-files{margin-top:var(--space-4)}
+.ct-files-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-4);margin-bottom:var(--space-2)}
+.ct-files .ct-list{max-height:264px;overflow-y:auto;padding-right:var(--space-2)}
+.ct-file>div{flex:1;min-width:0}
+.ct-file .ct-list-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ct-file .ct-btn--icon{width:40px;height:40px}
+.ct-file--rechazado .ct-list-title{color:var(--ink-muted)}
+.ct-link{border:0;background:none;padding:0;font:var(--text-label);color:var(--brand-strong);text-decoration:underline;cursor:pointer}
+.ct-errores{list-style:none;margin:var(--space-3) 0 0;padding:0;font:var(--text-label);color:var(--status-danger-ink)}
+.ct-errores:empty{display:none}
+.ct-aviso{display:flex;align-items:center;gap:var(--space-3);flex:none;padding:var(--space-3) var(--space-4);background:var(--surface);border:1px solid var(--status-ok);border-radius:var(--radius-md)}

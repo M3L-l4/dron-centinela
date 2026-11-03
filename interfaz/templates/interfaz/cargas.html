@@ -1,3 +1,80 @@
 {% extends "interfaz/base.html" %}
+{% load static %}
 {% block titulo %}Carga de imágenes{% endblock %}
-{% block contenido %}<main class="ct-main"><header class="ct-topbar"><div><h1 class="ct-page-title">Carga de imágenes</h1><p class="ct-page-sub">Sube las fotografías después de cada vuelo.</p></div></header><section class="ct-card" style="flex:none"><div class="ct-drop"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 17.5H7a4.5 4.5 0 0 1-.7-8.95 6 6 0 0 1 11.6 1.2 3.9 3.9 0 0 1-.4 7.75h-1"/><path d="M12 21v-8.5"/><path d="M8.8 15.2 12 12l3.2 3.2"/></svg><p class="ct-drop-title">Arrastra las fotografías del vuelo aquí</p><p class="ct-muted">Imágenes RGB y multiespectrales del dron, en JPG o TIF</p><button type="button" class="ct-btn">Examinar</button></div><div class="ct-form-row"><div class="ct-field"><span class="ct-label">Fecha del vuelo</span><div class="ct-input" style="width:220px"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17"/><path d="M8 3v4"/><path d="M16 3v4"/></svg><span>12/10/2026</span></div></div><div class="ct-field"><span class="ct-label">Tipo de vuelo</span><div class="ct-seg"><span aria-pressed="true">Interior · cultivo</span><span>Exterior · malla</span></div></div></div></section><section class="ct-card" style="flex:1;min-height:0"><div class="ct-card-head"><h2 class="ct-card-title">Cargas anteriores</h2><p class="ct-muted">El análisis de cada carga se hace en segundo plano</p></div><table class="ct-table"><thead><tr><th>Fecha del vuelo</th><th>Tipo de vuelo</th><th class="num">N° Imágenes</th><th>Cargado el</th><th>Estado</th></tr></thead><tbody><tr><td class="ct-num">12/10/2026</td><td>Interior · cultivo</td><td class="num">142</td><td class="ct-num">12/10/2026 16:40</td><td><span class="ct-badge ct-badge--ok"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m8 12.2 2.8 2.8 5.2-5.6"/></svg>Analizado</span></td></tr><tr><td class="ct-num">05/10/2026</td><td>Exterior · malla</td><td class="num">36</td><td class="ct-num">05/10/2026 18:15</td><td><span class="ct-badge ct-badge--neutral"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>Por revisar</span></td></tr><tr><td class="ct-num">05/10/2026</td><td>Interior · cultivo</td><td class="num">138</td><td class="ct-num">05/10/2026 17:50</td><td><span class="ct-badge ct-badge--ok"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m8 12.2 2.8 2.8 5.2-5.6"/></svg>Analizado</span></td></tr><tr><td class="ct-num">28/09/2026</td><td>Exterior · malla</td><td class="num">34</td><td class="ct-num">28/09/2026 18:05</td><td><span class="ct-badge ct-badge--ok"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m8 12.2 2.8 2.8 5.2-5.6"/></svg>Revisado</span></td></tr><tr><td class="ct-num">28/09/2026</td><td>Interior · cultivo</td><td class="num">140</td><td class="ct-num">28/09/2026 17:30</td><td><span class="ct-badge ct-badge--ok"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m8 12.2 2.8 2.8 5.2-5.6"/></svg>Analizado</span></td></tr></tbody></table><p class="ct-card-foot">Mostrando 5 de 20 cargas.</p></section></main>{% endblock %}
+{% block contenido %}
+<main class="ct-main">
+  <header class="ct-topbar">
+    <div>
+      <h1 class="ct-page-title">Carga de imágenes</h1>
+      <p class="ct-page-sub">Sube las fotografías después de cada vuelo.</p>
+    </div>
+  </header>
+
+  {% for m in messages %}
+  <div class="ct-aviso ct-aviso--{{ m.tags }}" role="status">{% include "interfaz/parciales/badge.html" with nivel="ok" texto="Carga recibida" %}<span>{{ m }}</span></div>
+  {% endfor %}
+
+  <form class="ct-card" style="flex:none" id="form-carga" method="post" enctype="multipart/form-data" novalidate>
+    {% csrf_token %}
+    <div class="ct-drop" id="zona-drop">
+      <svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 17.5H7a4.5 4.5 0 0 1-.7-8.95 6 6 0 0 1 11.6 1.2 3.9 3.9 0 0 1-.4 7.75h-1"/><path d="M12 21v-8.5"/><path d="M8.8 15.2 12 12l3.2 3.2"/></svg>
+      <p class="ct-drop-title">Arrastra las fotografías del vuelo aquí</p>
+      <p class="ct-muted">Imágenes RGB y multiespectrales del dron, en JPG o TIF · hasta 100 MB cada una</p>
+      <label class="ct-btn" for="{{ form.imagenes.id_for_label }}" tabindex="0" id="btn-examinar">Examinar</label>
+      <input class="ct-oculto" type="file" name="{{ form.imagenes.html_name }}" id="{{ form.imagenes.id_for_label }}" multiple accept=".jpg,.jpeg,.tif,.tiff">
+    </div>
+
+    <div id="lista-archivos" class="ct-files" hidden>
+      <div class="ct-files-head">
+        <p class="ct-label" id="resumen-archivos"></p>
+        <button type="button" class="ct-link" id="btn-limpiar">Quitar todos</button>
+      </div>
+      <ul class="ct-list" id="archivos"></ul>
+    </div>
+
+    <ul class="ct-errores" id="errores">
+      {% for campo in form %}{% for e in campo.errors %}<li>{{ e }}</li>{% endfor %}{% endfor %}
+    </ul>
+
+    <div class="ct-form-row">
+      <div class="ct-field">
+        <label class="ct-label" for="{{ form.fecha_vuelo.id_for_label }}">Fecha del vuelo</label>
+        <div class="ct-input" style="width:220px"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17"/><path d="M8 3v4"/><path d="M16 3v4"/></svg>{{ form.fecha_vuelo }}</div>
+      </div>
+      <div class="ct-field">
+        <span class="ct-label" id="etiqueta-tipo">Tipo de vuelo</span>
+        <div class="ct-seg" role="radiogroup" aria-labelledby="etiqueta-tipo">
+          {% for radio in form.tipo %}<label for="{{ radio.id_for_label }}">{{ radio.tag }}{{ radio.choice_label }}</label>{% endfor %}
+        </div>
+      </div>
+      <div class="ct-field" style="margin-left:auto">
+        <span class="ct-caption" id="progreso" aria-live="polite"></span>
+        <button type="submit" class="ct-btn" id="btn-subir"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5"/><path d="M7.5 9.5 12 5l4.5 4.5"/><path d="M4.5 15.5v3A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5v-3"/></svg>Subir</button>
+      </div>
+    </div>
+  </form>
+
+  <section class="ct-card" style="flex:1;min-height:0">
+    <div class="ct-card-head">
+      <h2 class="ct-card-title">Cargas anteriores</h2>
+      <p class="ct-muted">El análisis de cada carga se hace en segundo plano</p>
+    </div>
+    <table class="ct-table">
+      <thead><tr><th>Fecha del vuelo</th><th>Tipo de vuelo</th><th class="num">N° Imágenes</th><th>Cargado el</th><th>Estado</th></tr></thead>
+      <tbody>
+        {% for f in filas %}
+        <tr>
+          <td class="ct-num">{{ f.fecha_vuelo|date:"d/m/Y" }}</td>
+          <td>{{ f.tipo }}</td>
+          <td class="num">{{ f.imagenes }}</td>
+          <td class="ct-num">{{ f.cargado_el|date:"d/m/Y H:i" }}</td>
+          <td>{% include "interfaz/parciales/badge.html" with nivel=f.tono texto=f.estado %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p class="ct-card-foot">Mostrando {{ filas|length }} de {{ total_cargas }} cargas.</p>
+  </section>
+</main>
+{% endblock %}
+{% block scripts %}<script src="{% static 'interfaz/js/cargas.js' %}"></script>{% endblock %}
