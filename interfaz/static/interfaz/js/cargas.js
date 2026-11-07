@@ -1,4 +1,5 @@
-/* Cargas: elegir o arrastrar fotografías, revisarlas y subirlas mostrando el avance. */
+/* Cargas: elegir o arrastrar fotografías, indicar de qué parte de la casa sombra
+   son (zona e hilera, o sector de malla), confirmar y subirlas mostrando el avance. */
 (function () {
   var form = document.getElementById("form-carga");
   if (!form) return;
@@ -11,11 +12,30 @@
   var errores = document.getElementById("errores");
   var progreso = document.getElementById("progreso");
   var subir = document.getElementById("btn-subir");
+  var fecha = form.elements.fecha_vuelo;
+  var zona = form.elements.zona;
+  var hilera = form.elements.hilera;
+  var sector = form.elements.sector;
+  var notaHilera = document.getElementById("nota-hilera");
+  var modalEl = document.getElementById("modal-confirmar");
+  var modal = modalEl && window.bootstrap ? bootstrap.Modal.getOrCreateInstance(modalEl) : null;
+  var hayZonas = form.dataset.hayZonas === "1";
 
   var EXTENSIONES = ["jpg", "jpeg", "tif", "tiff"];
   var TAMANO_MAXIMO = 100 * 1024 * 1024;
   var archivos = []; // { file, motivo } — motivo vacío si el archivo se acepta
   var enviando = false;
+
+  // Copia de todas las hileras; el selector solo muestra las de la zona elegida.
+  var opcionesHilera = Array.prototype.slice.call(hilera.options, 1).map(function (o) {
+    return { valor: o.value, texto: o.textContent, zona: o.dataset.zona };
+  });
+  var opcionVacia = hilera.options[0];
+
+  function tipoActual() {
+    var marcado = form.querySelector("input[name=tipo]:checked");
+    return marcado ? marcado.value : "interior";
+  }
 
   function tamano(bytes) {
     var opciones = { maximumFractionDigits: 1 };
@@ -57,6 +77,37 @@
     return span;
   }
 
+  // Ubicación: vuelo interior → zona e hilera; vuelo exterior → sector de malla.
+
+  function mostrarBloques() {
+    var tipo = tipoActual();
+    form.querySelectorAll("[data-bloque]").forEach(function (bloque) {
+      var visible = bloque.dataset.bloque === tipo;
+      bloque.hidden = !visible;
+      // Los selectores ocultos se deshabilitan para que no se envíen.
+      bloque.querySelectorAll("select").forEach(function (s) { s.disabled = !visible; });
+    });
+    if (tipo === "interior") filtrarHileras();
+  }
+
+  function filtrarHileras() {
+    var elegida = hilera.value;
+    var deLaZona = opcionesHilera.filter(function (o) { return zona.value && o.zona === zona.value; });
+    hilera.replaceChildren(opcionVacia);
+    deLaZona.forEach(function (o) {
+      var opcion = new Option(o.texto, o.valor);
+      opcion.dataset.zona = o.zona;
+      hilera.appendChild(opcion);
+    });
+    hilera.value = deLaZona.some(function (o) { return o.valor === elegida; }) ? elegida : "";
+    hilera.disabled = !zona.value || tipoActual() !== "interior";
+  }
+
+  function faltanDatos() {
+    if (!hayZonas || !fecha.value) return true;
+    return tipoActual() === "interior" ? !zona.value : !sector.value;
+  }
+
   function actualizar() {
     // El campo de archivos solo lleva los aceptados.
     var transferencia = new DataTransfer();
@@ -77,7 +128,7 @@
       datos.append(nombre, detalle);
       var quitar = document.createElement("button");
       quitar.type = "button";
-      quitar.className = "ct-btn ct-btn--icon";
+      quitar.className = "btn ct-btn ct-btn--icon";
       quitar.setAttribute("aria-label", "Quitar " + a.file.name);
       quitar.innerHTML = '<svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6 6 18"/></svg>';
       quitar.addEventListener("click", function () {
@@ -95,16 +146,46 @@
       aceptados.length + (aceptados.length === 1 ? " imagen lista" : " imágenes listas") + " · " + tamano(total) +
       (rechazados ? " · " + rechazados + (rechazados === 1 ? " rechazada (no se subirá)" : " rechazadas (no se subirán)") : "");
     bloqueLista.hidden = archivos.length === 0;
-    subir.disabled = enviando || aceptados.length === 0;
+    notaHilera.hidden = tipoActual() !== "interior" || !!hilera.value;
+    subir.disabled = enviando || aceptados.length === 0 || faltanDatos();
   }
 
-  function mostrarErrores(mensajes) {
-    errores.innerHTML = "";
-    mensajes.forEach(function (m) {
+  // Errores: los de cada campo van bajo el campo (estilo de Bootstrap); el resto, en la alerta.
+
+  function marcarCampo(nombre, mensajes) {
+    var aviso = form.querySelector('[data-error="' + nombre + '"]');
+    var campo = form.elements[nombre];
+    if (!aviso) return false;
+    aviso.textContent = mensajes.join(" ");
+    aviso.classList.toggle("d-block", mensajes.length > 0);
+    if (campo && campo.classList) {
+      campo.classList.toggle("is-invalid", mensajes.length > 0);
+      if (mensajes.length) campo.setAttribute("aria-invalid", "true");
+      else campo.removeAttribute("aria-invalid");
+    }
+    return true;
+  }
+
+  function mostrarErrores(porCampo) {
+    var generales = [];
+    form.querySelectorAll("[data-error]").forEach(function (aviso) { marcarCampo(aviso.dataset.error, []); });
+    if (Array.isArray(porCampo)) porCampo = { __all__: porCampo };
+    Object.keys(porCampo).forEach(function (nombre) {
+      if (!marcarCampo(nombre, porCampo[nombre])) generales = generales.concat(porCampo[nombre]);
+    });
+    var ul = errores.querySelector("ul");
+    ul.innerHTML = "";
+    generales.forEach(function (m) {
       var li = document.createElement("li");
       li.textContent = m;
-      errores.appendChild(li);
+      ul.appendChild(li);
     });
+    errores.hidden = generales.length === 0;
+  }
+
+  function limpiarError(e) {
+    var nombre = e.target.name;
+    if (nombre && form.querySelector('[data-error="' + nombre + '"]')) marcarCampo(nombre, []);
   }
 
   // Examinar
@@ -145,16 +226,80 @@
     actualizar();
   });
 
-  // Subir
+  // Campos del vuelo
+  form.querySelectorAll("input[name=tipo]").forEach(function (radio) {
+    radio.addEventListener("change", function () {
+      mostrarBloques();
+      actualizar();
+    });
+  });
+  zona.addEventListener("change", function () {
+    filtrarHileras();
+    marcarCampo("hilera", []);
+    actualizar();
+  });
+  [fecha, hilera, sector].forEach(function (campo) {
+    campo.addEventListener("change", actualizar);
+    campo.addEventListener("input", actualizar);
+  });
+  form.addEventListener("change", limpiarError);
+
+  // Subir: primero se confirma en el modal y luego se envía con avance.
+
+  function textoOpcion(select) {
+    return select.options[select.selectedIndex] ? select.options[select.selectedIndex].textContent : "";
+  }
+
+  function filaResumen(termino, valor) {
+    var fila = document.createElement("div");
+    fila.className = "ct-dl-row";
+    var dt = document.createElement("dt");
+    dt.textContent = termino;
+    var dd = document.createElement("dd");
+    dd.textContent = valor;
+    fila.append(dt, dd);
+    return fila;
+  }
+
+  function llenarResumen() {
+    var dl = document.getElementById("resumen-carga");
+    var tipo = form.querySelector("input[name=tipo]:checked");
+    var aceptados = validos();
+    var partes = fecha.value.split("-");
+    dl.replaceChildren(
+      filaResumen("Fecha del vuelo", partes.length === 3 ? partes[2] + "/" + partes[1] + "/" + partes[0] : fecha.value),
+      filaResumen("Tipo de vuelo", tipo ? tipo.parentNode.textContent.trim() : ""),
+      tipoActual() === "interior"
+        ? filaResumen("Zona / Hilera", textoOpcion(zona) + " · " + (hilera.value ? textoOpcion(hilera) : "Todas (asignación pendiente)"))
+        : filaResumen("Sector de malla", textoOpcion(sector)),
+      filaResumen("Imágenes", aceptados.length + " · " + tamano(aceptados.reduce(function (s, a) { return s + a.file.size; }, 0)))
+    );
+  }
+
   form.addEventListener("submit", function (e) {
     e.preventDefault();
     if (!validos().length) {
-      mostrarErrores(["Elige al menos una imagen JPG o TIF."]);
+      mostrarErrores({ imagenes: ["Elige al menos una imagen JPG o TIF."] });
       return;
     }
+    if (faltanDatos()) return;
+    if (!modal) {
+      enviar();
+      return;
+    }
+    llenarResumen();
+    modal.show();
+  });
+
+  document.getElementById("btn-confirmar").addEventListener("click", function () {
+    modal.hide();
+    enviar();
+  });
+
+  function enviar() {
     enviando = true;
     actualizar();
-    mostrarErrores([]);
+    mostrarErrores({});
 
     var xhr = new XMLHttpRequest();
     xhr.open("POST", form.action || window.location.pathname);
@@ -170,20 +315,21 @@
         window.location.href = respuesta.url;
         return;
       }
-      terminar(respuesta.errores || ["No se pudo subir la carga (error " + xhr.status + ")."]);
+      terminar(respuesta.errores || { __all__: ["No se pudo subir la carga (error " + xhr.status + ")."] });
     });
     xhr.addEventListener("error", function () {
-      terminar(["No se pudo conectar con el servidor."]);
+      terminar({ __all__: ["No se pudo conectar con el servidor."] });
     });
     xhr.send(new FormData(form));
-  });
+  }
 
-  function terminar(mensajes) {
+  function terminar(porCampo) {
     enviando = false;
     progreso.textContent = "";
-    mostrarErrores(mensajes);
+    mostrarErrores(porCampo);
     actualizar();
   }
 
+  mostrarBloques();
   actualizar();
 })();

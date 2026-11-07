@@ -1,4 +1,5 @@
 {% extends "interfaz/base.html" %}
+{% load static %}
 {% block titulo %}Reportes{% endblock %}
 {% block contenido %}
 <main class="ct-main">
@@ -7,7 +8,7 @@
       <h1 class="ct-page-title">Reportes</h1>
       <p class="ct-page-sub">Historial de vuelos y alertas por hilera</p>
     </div>
-    <button type="button" class="ct-btn"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 10.5 12 15l4.5-4.5"/><path d="M4.5 19.5h15"/></svg>Descargar PDF</button>
+    <button type="button" class="btn btn-primary ct-btn"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 10.5 12 15l4.5-4.5"/><path d="M4.5 19.5h15"/></svg>Descargar PDF</button>
   </header>
 
   <section class="ct-card" style="flex:none">
@@ -16,28 +17,11 @@
         <h2 class="ct-card-title">Historial de Anomalías</h2>
         <p class="ct-caption">Hileras con anomalías en cada vuelo · {{ desde|date:"j b" }} a {{ hasta|date:"j b Y" }}</p>
       </div>
-      <div class="ct-legend">
-        <span class="ct-legend-item"><i class="ct-swatch ct-swatch--bar-warn"></i>Observación</span>
-        <span class="ct-legend-item"><i class="ct-swatch ct-swatch--bar-danger"></i>Acción inmediata</span>
-      </div>
     </div>
-    <svg class="ct-chart" viewBox="0 0 1096 228" role="img" aria-label="Hileras con anomalías en cada vuelo, del {{ desde|date:'j \d\e F' }} al {{ hasta|date:'j \d\e F \d\e Y' }}">
-      <path class="base" d="M44 194.0H1084"/><text class="axis" x="34" y="198.5" text-anchor="end">0</text>
-      <path class="grid" d="M44 152.0H1084"/><text class="axis" x="34" y="156.5" text-anchor="end">2</text>
-      <path class="grid" d="M44 110.0H1084"/><text class="axis" x="34" y="114.5" text-anchor="end">4</text>
-      <path class="grid" d="M44 68.0H1084"/><text class="axis" x="34" y="72.5" text-anchor="end">6</text>
-      <path class="grid" d="M44 26.0H1084"/><text class="axis" x="34" y="30.5" text-anchor="end">8</text>
-      {% for b in barras %}
-      <g class="bar">
-        <title>Vuelo del {{ b.fecha|date:"d b" }}: {{ b.observacion }} en observación, {{ b.accion }} en acción inmediata</title>
-        {% if b.path_obs %}<path class="bar--warn" d="{{ b.path_obs }}"/>{% endif %}
-        {% if b.rect_obs %}<rect class="bar--warn" x="{{ b.rect_obs.x }}" y="{{ b.rect_obs.y }}" width="46.5" height="{{ b.rect_obs.alto }}"/>{% endif %}
-        {% if b.path_acc %}<path class="bar--danger" d="{{ b.path_acc }}"/>{% endif %}
-        <text class="bar-total" x="{{ b.x }}" y="{{ b.y_total }}" text-anchor="middle">{{ b.total }}</text>
-        <text class="axis" x="{{ b.x }}" y="218" text-anchor="middle">{{ b.fecha|date:"d b" }}</text>
-      </g>
-      {% endfor %}
-    </svg>
+    <div class="ct-chart">
+      <canvas id="grafico-historial" role="img" aria-label="Hileras con anomalías en cada vuelo, del {{ desde|date:'j \d\e F' }} al {{ hasta|date:'j \d\e F \d\e Y' }}">Gráfico de barras apiladas: hileras en observación y en acción inmediata en cada vuelo.</canvas>
+    </div>
+    {{ grafico|json_script:"datos-historial" }}
   </section>
 
   <section class="ct-card" style="flex:1;min-height:0">
@@ -63,3 +47,5 @@
   </section>
 </main>
 {% endblock %}
+{% block scripts %}<script src="{% static 'interfaz/vendor/chartjs/chart.umd.min.js' %}"></script>
+<script src="{% static 'interfaz/js/reportes.js' %}"></script>{% endblock %}

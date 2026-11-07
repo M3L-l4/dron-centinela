@@ -4,10 +4,11 @@ from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.dateformat import format as formato_fecha
 
 from . import datos_demo as demo
 from .forms import CargaForm
-from .models import Carga
+from .models import Carga, Zona
 
 # Por ahora las pantallas muestran los datos de ejemplo de datos_demo.py.
 # Más adelante cada vista leerá sus datos de la base de datos.
@@ -177,17 +178,29 @@ def zonas(request):
     return render(request, "interfaz/zonas.html", contexto)
 
 
+def _ubicacion_carpeta(zona, hilera, sector):
+    """Parte de la carpeta que dice de dónde son las fotos: "B-3-H15-S", "B-3-todas" o "TECHO-3"."""
+    if sector:
+        return sector.codigo
+    return f"{zona.nombre}-{hilera.codigo if hilera else 'todas'}"
+
+
 def _guardar_carga(form):
-    tipo = form.cleaned_data["tipo"]
-    archivos = form.cleaned_data["imagenes"]
-    carpeta = f"cargas/{timezone.localtime():%Y%m%d-%H%M%S}-{tipo}"
+    datos = form.cleaned_data
+    tipo, archivos = datos["tipo"], datos["imagenes"]
+    zona, hilera, sector = datos.get("zona"), datos.get("hilera"), datos.get("sector")
+    ubicacion = _ubicacion_carpeta(zona, hilera, sector)
+    carpeta = f"cargas/{timezone.localtime():%Y%m%d-%H%M%S}-{tipo}-{ubicacion}"
     for archivo in archivos:
         default_storage.save(default_storage.generate_filename(f"{carpeta}/{archivo.name}"), archivo)
     return Carga.objects.create(
-        fecha_vuelo=form.cleaned_data["fecha_vuelo"],
+        fecha_vuelo=datos["fecha_vuelo"],
         tipo=tipo,
         n_imagenes=len(archivos),
         carpeta=carpeta,
+        zona=zona,
+        hilera=hilera,
+        sector=sector,
     )
 
 
@@ -198,14 +211,16 @@ def cargas(request):
             carga = _guardar_carga(form)
             messages.success(
                 request,
-                f"Se subieron {carga.n_imagenes} imágenes del vuelo del {carga.fecha_vuelo:%d/%m/%Y}. "
+                f"Se {'subió 1 imagen' if carga.n_imagenes == 1 else f'subieron {carga.n_imagenes} imágenes'} "
+                f"del vuelo del {carga.fecha_vuelo:%d/%m/%Y}. "
                 "El análisis se hará en segundo plano.",
             )
             if _es_xhr(request):
                 return JsonResponse({"ok": True, "url": reverse("interfaz:cargas")})
             return redirect("interfaz:cargas")
         if _es_xhr(request):
-            errores = [e for lista in form.errors.values() for e in lista]
+            # Errores por campo ("__all__" para los generales), para marcarlos en el formulario.
+            errores = {campo: list(lista) for campo, lista in form.errors.items()}
             return JsonResponse({"ok": False, "errores": errores}, status=400)
     else:
         form = CargaForm()
@@ -214,12 +229,13 @@ def cargas(request):
         {
             "fecha_vuelo": c.fecha_vuelo,
             "tipo": c.get_tipo_display(),
+            "ubicacion": c.ubicacion,
             "imagenes": c.n_imagenes,
             "cargado_el": c.cargado_el,
             "tono": TONO_CARGA[c.estado],
             "estado": c.get_estado_display(),
         }
-        for c in Carga.objects.all()
+        for c in Carga.objects.select_related("zona", "hilera", "sector")
     ]
     filas += [
         {
@@ -233,41 +249,28 @@ def cargas(request):
     return render(request, "interfaz/cargas.html", {
         "seccion": "cargas",
         "form": form,
+        "hay_zonas": Zona.objects.exists(),
         "filas": filas[:8],
         "total_cargas": demo.CARGAS_DEMO_TOTAL + len(filas) - len(demo.CARGAS_DEMO),
     })
 
 
-def _barras():
-    """Geometría de las barras del historial (21 px por hilera, base en y=194)."""
-    barras = []
-    for i, vuelo in enumerate(demo.HISTORIAL_ANOMALIAS):
-        c = 96 + 104 * i
-        obs, acc = vuelo["observacion"], vuelo["accion"]
-        barra = {**vuelo, "x": f"{c:.1f}", "total": obs + acc}
-        tope = 194.0
-        if obs:
-            alto = obs * 21 - 0.75
-            if acc:
-                barra["rect_obs"] = {"x": f"{c - 23.25:.2f}", "y": f"{194 - alto:.2f}", "alto": f"{alto:.2f}"}
-                tope = 194 - obs * 21 - 2
-            else:
-                barra["path_obs"] = f"M{c - 23.25:.2f} 194.0v-{alto - 4:.2f}a4 4 0 0 1 4-4h38.5a4 4 0 0 1 4 4v{alto - 4:.2f}z"
-                tope = 194 - alto - 0.75
-        if acc:
-            alto = acc * 21 - 2
-            barra["path_acc"] = f"M{c - 24:.1f} {tope:.1f}v-{alto - 4:.1f}a4 4 0 0 1 4-4h40a4 4 0 0 1 4 4v{alto - 4:.1f}z"
-            tope -= alto
-        barra["y_total"] = f"{tope - 8:.1f}"
-        barras.append(barra)
-    return barras
+def _grafico_historial():
+    """Datos del gráfico de barras apiladas de Reportes (los dibuja Chart.js)."""
+    historial = demo.HISTORIAL_ANOMALIAS
+    return {
+        "etiquetas": [formato_fecha(v["fecha"], "d b") for v in historial],
+        "fechas": [formato_fecha(v["fecha"], "j \\d\\e F") for v in historial],
+        "observacion": [v["observacion"] for v in historial],
+        "accion": [v["accion"] for v in historial],
+    }
 
 
 def reportes(request):
     detalle = demo.DETALLE_HILERAS
     return render(request, "interfaz/reportes.html", {
         "seccion": "reportes",
-        "barras": _barras(),
+        "grafico": _grafico_historial(),
         "desde": demo.HISTORIAL_ANOMALIAS[0]["fecha"],
         "hasta": demo.HISTORIAL_ANOMALIAS[-1]["fecha"],
         "detalle": detalle,

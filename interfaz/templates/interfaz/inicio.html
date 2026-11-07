@@ -12,31 +12,31 @@
     </div>
   </header>
 
-  <section class="ct-kpis">
-    <div class="ct-card ct-kpi">
+  <section class="row row-cols-3 g-4 flex-shrink-0">
+    <div class="col d-flex"><div class="ct-card ct-kpi w-100">
       <span class="ct-kpi-icon"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 17 5-5 4 4 3-3 4.5 4.5"/></svg></span>
       <div>
         <p class="ct-kpi-label">Imágenes Cargadas</p>
         <p class="ct-kpi-value">{{ imagenes }}</p>
         <p class="ct-kpi-note">Vuelo {{ tipo_vuelo }} del {{ vuelo|date:"d b Y" }}</p>
       </div>
-    </div>
-    <div class="ct-card ct-kpi">
+    </div></div>
+    <div class="col d-flex"><div class="ct-card ct-kpi w-100">
       <span class="ct-kpi-icon"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></span>
       <div>
         <p class="ct-kpi-label">Zonas Evaluadas</p>
         <p class="ct-kpi-value">{{ n_zonas }}</p>
         <p class="ct-kpi-note">de {{ n_zonas }} zonas · {{ total_hileras }} hileras</p>
       </div>
-    </div>
-    <div class="ct-card ct-kpi">
+    </div></div>
+    <div class="col d-flex"><div class="ct-card ct-kpi w-100">
       <span class="ct-kpi-icon ct-kpi-icon--danger"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V13"/><path d="M12 16v.01"/></svg></span>
       <div>
         <p class="ct-kpi-label">Alertas de Sanidad</p>
         <p class="ct-kpi-value">{{ alertas|length }}</p>
         <p class="ct-kpi-note">{{ conteo.danger }} acción inmediata · {{ conteo.warn }} en observación</p>
       </div>
-    </div>
+    </div></div>
   </section>
 
   <div class="ct-row">
@@ -75,7 +75,7 @@
               <p>{{ a.resumen }}</p>
               <p class="ct-caption">NDVI {{ a.ndvi|floatformat:2 }} · NDRE {{ a.ndre|floatformat:2 }} · {{ a.tendencia }}</p>
             </div>
-            <a class="ct-btn ct-btn--secondary" href="{% url 'interfaz:zonas' %}?zona={{ a.zona }}">Ver detalle</a>
+            <a class="btn btn-outline-primary ct-btn" href="{% url 'interfaz:zonas' %}?zona={{ a.zona }}">Ver detalle</a>
           </li>
           {% endfor %}
         </ul>
@@ -108,7 +108,7 @@
         </div>
         <p>Vuelo exterior del {{ malla.fecha|date:"d b Y" }}</p>
         <p class="ct-caption" style="margin-top:var(--space-1)">{{ malla.fotos }} fotografías del techo y los laterales esperan revisión.</p>
-        <button type="button" class="ct-btn ct-btn--secondary ct-btn--block" style="margin-top:var(--space-4)">Revisar malla</button>
+        <button type="button" class="btn btn-outline-primary ct-btn w-100 mt-3">Revisar malla</button>
       </section>
     </div>
   </div>

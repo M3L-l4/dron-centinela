@@ -56,13 +56,59 @@
   --text-button: 700 16px/24px var(--font-sans);
 }
 
+/* Bootstrap 5 (vendor/bootstrap): sus variables toman los valores de Centinela,
+   así los componentes de Bootstrap no traen su aspecto por defecto. */
+:root, [data-theme="light"] {
+  --bs-body-font-family: var(--font-sans);
+  --bs-body-font-size: 16px;
+  --bs-body-line-height: 1.5;
+  --bs-body-color: var(--ink);
+  --bs-body-color-rgb: 27, 36, 32;
+  --bs-body-bg: var(--bg);
+  --bs-secondary-color: var(--ink-muted);
+  --bs-emphasis-color: var(--ink);
+  --bs-border-color: var(--border);
+  --bs-border-radius: var(--radius-sm);
+  --bs-border-radius-lg: var(--radius-md);
+  --bs-border-radius-pill: var(--radius-pill);
+  --bs-link-color: var(--brand-strong);
+  --bs-link-color-rgb: 31, 92, 57;
+  --bs-link-hover-color: var(--brand-strong);
+  --bs-link-hover-color-rgb: 31, 92, 57;
+  --bs-focus-ring-color: rgba(31, 95, 209, .35);
+  --bs-primary: #2e7d4f;
+  --bs-primary-rgb: 46, 125, 79;
+  --bs-primary-text-emphasis: var(--brand-strong);
+  --bs-primary-bg-subtle: var(--brand-soft);
+  --bs-primary-border-subtle: var(--brand);
+  --bs-success: #2e7d4f;
+  --bs-success-rgb: 46, 125, 79;
+  --bs-success-text-emphasis: var(--status-ok-ink);
+  --bs-success-bg-subtle: var(--status-ok-soft);
+  --bs-success-border-subtle: var(--status-ok);
+  --bs-warning: #b87d00;
+  --bs-warning-rgb: 184, 125, 0;
+  --bs-warning-text-emphasis: var(--status-warn-ink);
+  --bs-warning-bg-subtle: var(--status-warn-soft);
+  --bs-warning-border-subtle: var(--status-warn);
+  --bs-danger: #c7362c;
+  --bs-danger-rgb: 199, 54, 44;
+  --bs-danger-text-emphasis: var(--status-danger-ink);
+  --bs-danger-bg-subtle: var(--status-danger-soft);
+  --bs-danger-border-subtle: var(--status-danger);
+  --bs-form-invalid-color: var(--status-danger-ink);
+  --bs-form-invalid-border-color: var(--status-danger);
+  --bs-form-valid-border-color: var(--status-ok);
+}
+
 /* CENTINELA: estilos de componentes. Cada valor viene de tokens.css; aquí no se declaran colores ni tamaños propios. */
 
 /* Marco de pantalla: ocupa toda la ventana (pensado para 1280 a 1920 px de ancho) */
 .ct-frame{box-sizing:border-box;width:100%;min-height:100vh;display:flex;background:var(--bg);color:var(--ink);font:var(--text-body);-webkit-font-smoothing:antialiased}
 .ct-frame *{box-sizing:border-box}
-:where(.ct-frame) :where(h1,h2,h3,p,dl,dt,dd,ul){margin:0;padding:0}
-.ct-frame ul{list-style:none}
+/* .ct-frame fuera del :where para ganarle al reboot de Bootstrap (h1, p, dl, ul…) */
+.ct-frame :where(h1,h2,h3,p,dl,dt,dd,ul){margin:0;padding:0}
+.ct-frame ul{list-style:none;padding:0}
 .ct-icon{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .ct-muted{color:var(--ink-muted)}
 .ct-caption{font:var(--text-caption);color:var(--ink-muted)}
@@ -95,11 +141,11 @@
 .ct-card-title{font:var(--text-heading)}
 .ct-card-foot{margin-top:auto;padding-top:var(--space-3);font:var(--text-caption);color:var(--ink-muted)}
 
-/* Botones */
-.ct-btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);height:48px;padding:0 var(--space-5);border:0;border-radius:var(--radius-sm);background:var(--brand);color:var(--on-brand);font:var(--text-button);white-space:nowrap}
-.ct-btn--block{width:100%}
-.ct-btn--secondary{background:var(--surface);color:var(--brand-strong);border:2px solid var(--brand)}
-.ct-btn--icon{width:48px;padding:0;background:var(--surface);color:var(--ink);border:1px solid var(--border-strong)}
+/* Botones: .btn de Bootstrap con las medidas de Centinela (.ct-btn) y sus colores (.btn-primary, .btn-outline-primary) */
+.ct-btn{--bs-btn-padding-x:var(--space-5);--bs-btn-padding-y:0;--bs-btn-font-family:var(--font-sans);--bs-btn-font-size:16px;--bs-btn-font-weight:700;--bs-btn-line-height:24px;--bs-btn-border-width:0;--bs-btn-border-radius:var(--radius-sm);--bs-btn-disabled-opacity:.5;--bs-btn-focus-box-shadow:none;display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);height:48px;white-space:nowrap}
+.btn-primary{--bs-btn-color:var(--on-brand);--bs-btn-bg:var(--brand);--bs-btn-border-color:var(--brand);--bs-btn-hover-color:var(--on-brand);--bs-btn-hover-bg:var(--brand-strong);--bs-btn-hover-border-color:var(--brand-strong);--bs-btn-active-color:var(--on-brand);--bs-btn-active-bg:var(--brand-strong);--bs-btn-active-border-color:var(--brand-strong);--bs-btn-disabled-color:var(--on-brand);--bs-btn-disabled-bg:var(--brand);--bs-btn-disabled-border-color:var(--brand)}
+.btn-outline-primary{--bs-btn-border-width:2px;--bs-btn-color:var(--brand-strong);--bs-btn-bg:var(--surface);--bs-btn-border-color:var(--brand);--bs-btn-hover-color:var(--brand-strong);--bs-btn-hover-bg:var(--brand-soft);--bs-btn-hover-border-color:var(--brand);--bs-btn-active-color:var(--brand-strong);--bs-btn-active-bg:var(--brand-soft);--bs-btn-active-border-color:var(--brand-strong);--bs-btn-disabled-color:var(--brand-strong);--bs-btn-disabled-bg:var(--surface);--bs-btn-disabled-border-color:var(--brand)}
+.ct-btn--icon{--bs-btn-padding-x:0;--bs-btn-border-width:1px;--bs-btn-color:var(--ink);--bs-btn-bg:var(--surface);--bs-btn-border-color:var(--border-strong);--bs-btn-hover-color:var(--ink);--bs-btn-hover-bg:var(--surface-alt);--bs-btn-hover-border-color:var(--border-strong);--bs-btn-active-color:var(--ink);--bs-btn-active-bg:var(--surface-sunken);--bs-btn-active-border-color:var(--border-strong);width:48px}
 
 /* Campos */
 .ct-field{display:flex;flex-direction:column;gap:var(--space-2)}
@@ -120,8 +166,7 @@
 .ct-badge--danger{background:var(--status-danger-soft);color:var(--status-danger-ink)}
 .ct-badge--neutral{background:var(--surface-sunken);color:var(--ink-muted)}
 
-/* Indicadores */
-.ct-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--space-5);flex:none}
+/* Indicadores (la grilla es row row-cols-3 g-4 de Bootstrap) */
 .ct-kpi{flex-direction:row;align-items:center;gap:var(--space-4);height:124px;padding:var(--space-4) var(--space-5)}
 .ct-kpi-icon{width:56px;height:56px;flex:none;border-radius:var(--radius-md);display:grid;place-items:center;background:var(--brand-soft);color:var(--brand-strong)}
 .ct-kpi-icon--danger{background:var(--status-danger-soft);color:var(--status-danger-ink)}
@@ -196,7 +241,6 @@
 .ct-drop>.ct-icon{width:48px;height:48px;color:var(--brand)}
 .ct-drop-title{font:var(--text-heading)}
 .ct-drop .ct-btn{margin-top:var(--space-2)}
-.ct-form-row{display:flex;align-items:flex-end;gap:var(--space-5);margin-top:var(--space-4)}
 
 /* Fotografía con detecciones */
 .ct-photo{position:relative;border-radius:var(--radius-sm);overflow:hidden;background:var(--sidebar);min-height:0}
@@ -212,15 +256,8 @@
 .ct-tag--warn text{fill:var(--ink)}
 .ct-photo-cap{position:absolute;left:var(--space-3);bottom:var(--space-3);padding:var(--space-1) var(--space-2);border-radius:var(--radius-sm);background:var(--sidebar);color:var(--on-sidebar);font:var(--text-caption)}
 
-/* Gráfico */
-.ct-chart{display:block;width:100%;height:auto}
-.ct-chart text{font-family:var(--font-sans)}
-.ct-chart .grid{stroke:var(--border);stroke-width:1}
-.ct-chart .base{stroke:var(--border-strong);stroke-width:1}
-.ct-chart .axis{font:var(--text-caption);fill:var(--ink-muted);font-variant-numeric:tabular-nums}
-.ct-chart .bar--warn{fill:var(--status-warn-fill);stroke:var(--status-warn);stroke-width:1.500}
-.ct-chart .bar--danger{fill:var(--status-danger)}
-.ct-chart .bar-total{font:var(--text-label);fill:var(--ink);font-variant-numeric:tabular-nums}
+/* Gráfico (Chart.js dibuja en el canvas; los colores los lee de estos tokens) */
+.ct-chart{position:relative;height:260px}
 
 /* Tabla */
 .ct-table{width:100%;border-collapse:collapse;font:var(--text-body)}
@@ -267,10 +304,7 @@ a.ct-btn{text-decoration:none}
 .ct-chip--danger{border-color:var(--status-danger);background:var(--status-danger-soft);color:var(--status-danger-ink)}
 
 /* Carga de imágenes */
-.ct-oculto{position:absolute;width:1px;height:1px;margin:0;opacity:0;overflow:hidden;clip-path:inset(50%)}
 .ct-drop--activa{border-color:var(--brand);background:var(--brand-soft)}
-label.ct-btn,button.ct-btn{cursor:pointer}
-.ct-btn:disabled{opacity:.5;cursor:not-allowed}
 .ct-btn:focus-visible,label.ct-btn:focus-visible,.ct-link:focus-visible{outline:3px solid var(--select);outline-offset:2px}
 .ct-input input{flex:1;min-width:0;border:0;padding:0;background:none;font:inherit;color:inherit;outline:none}
 .ct-input:focus-within{outline:3px solid var(--select);outline-offset:2px}
@@ -286,6 +320,23 @@ label.ct-btn,button.ct-btn{cursor:pointer}
 .ct-file .ct-btn--icon{width:40px;height:40px}
 .ct-file--rechazado .ct-list-title{color:var(--ink-muted)}
 .ct-link{border:0;background:none;padding:0;font:var(--text-label);color:var(--brand-strong);text-decoration:underline;cursor:pointer}
-.ct-errores{list-style:none;margin:var(--space-3) 0 0;padding:0;font:var(--text-label);color:var(--status-danger-ink)}
-.ct-errores:empty{display:none}
-.ct-aviso{display:flex;align-items:center;gap:var(--space-3);flex:none;padding:var(--space-3) var(--space-4);background:var(--surface);border:1px solid var(--status-ok);border-radius:var(--radius-md)}
+
+/* Componentes de Bootstrap con la medida y los colores de Centinela */
+.ct-frame .alert{--bs-alert-padding-x:var(--space-4);--bs-alert-padding-y:var(--space-3);--bs-alert-margin-bottom:0;--bs-alert-border-radius:var(--radius-md);display:flex;align-items:center;gap:var(--space-3);flex:none;font:var(--text-body)}
+.ct-frame .alert-success{--bs-alert-color:var(--ink);--bs-alert-bg:var(--surface);--bs-alert-border-color:var(--status-ok)}
+.ct-frame .alert ul{font:var(--text-label)}
+.ct-frame .alert code{color:inherit;font-weight:600}
+.ct-card > .alert{margin-top:var(--space-4)}
+.form-select{--bs-form-select-bg-img:url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3e%3cpath fill='none' stroke='%2355605b' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m6 9 6 6 6-6'/%3e%3c/svg%3e");height:52px;padding:0 var(--space-7) 0 var(--space-4);font:var(--text-body);color:var(--ink);background-color:var(--surface);background-position:right var(--space-3) center;background-size:24px 24px;border-color:var(--border-strong);border-radius:var(--radius-sm)}
+.form-select:focus{border-color:var(--border-strong);box-shadow:none;outline:3px solid var(--select);outline-offset:2px}
+.form-select:disabled{background-color:var(--surface-sunken);color:var(--ink-muted)}
+.ct-frame .form-select.is-invalid:not([multiple]):not([size]){--bs-form-select-bg-icon:none;padding-right:var(--space-7);background-size:24px 24px;background-position:right var(--space-3) center}
+.form-select.is-invalid:focus{box-shadow:none;outline-color:var(--status-danger)}
+.ct-input:has(.is-invalid){border-color:var(--status-danger)}
+.ct-frame .invalid-feedback{font:var(--text-label);margin-top:0}
+.ct-select-zona{width:200px}
+.ct-select-hilera{width:280px}
+.ct-select-sector{width:260px}
+.modal{--bs-modal-padding:var(--space-5);--bs-modal-header-padding:var(--space-5) var(--space-5) 0;--bs-modal-header-border-width:0;--bs-modal-footer-border-width:0;--bs-modal-footer-gap:var(--space-3);--bs-modal-border-radius:var(--radius-md);--bs-modal-border-color:var(--border);--bs-modal-color:var(--ink);--bs-modal-width:520px}
+.modal-title{font:var(--text-heading)}
+.modal .ct-dl-row:first-child{border-top:0}

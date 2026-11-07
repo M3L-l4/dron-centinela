@@ -129,11 +129,11 @@ MALLA = {"fecha": date(2026, 10, 5), "fotos": 36, "estado": "por_revisar"}
 
 # Cargas (las que se suben desde la pantalla se guardan en la base de datos)
 CARGAS_DEMO = [
-    {"fecha_vuelo": date(2026, 10, 12), "tipo": "interior", "imagenes": 142, "cargado_el": datetime(2026, 10, 12, 16, 40), "estado": "analizado"},
-    {"fecha_vuelo": date(2026, 10, 5), "tipo": "exterior", "imagenes": 36, "cargado_el": datetime(2026, 10, 5, 18, 15), "estado": "por_revisar"},
-    {"fecha_vuelo": date(2026, 10, 5), "tipo": "interior", "imagenes": 138, "cargado_el": datetime(2026, 10, 5, 17, 50), "estado": "analizado"},
-    {"fecha_vuelo": date(2026, 9, 28), "tipo": "exterior", "imagenes": 34, "cargado_el": datetime(2026, 9, 28, 18, 5), "estado": "revisado"},
-    {"fecha_vuelo": date(2026, 9, 28), "tipo": "interior", "imagenes": 140, "cargado_el": datetime(2026, 9, 28, 17, 30), "estado": "analizado"},
+    {"fecha_vuelo": date(2026, 10, 12), "tipo": "interior", "ubicacion": "Todas las zonas", "imagenes": 142, "cargado_el": datetime(2026, 10, 12, 16, 40), "estado": "analizado"},
+    {"fecha_vuelo": date(2026, 10, 5), "tipo": "exterior", "ubicacion": "Malla completa", "imagenes": 36, "cargado_el": datetime(2026, 10, 5, 18, 15), "estado": "por_revisar"},
+    {"fecha_vuelo": date(2026, 10, 5), "tipo": "interior", "ubicacion": "Todas las zonas", "imagenes": 138, "cargado_el": datetime(2026, 10, 5, 17, 50), "estado": "analizado"},
+    {"fecha_vuelo": date(2026, 9, 28), "tipo": "exterior", "ubicacion": "Malla completa", "imagenes": 34, "cargado_el": datetime(2026, 9, 28, 18, 5), "estado": "revisado"},
+    {"fecha_vuelo": date(2026, 9, 28), "tipo": "interior", "ubicacion": "Todas las zonas", "imagenes": 140, "cargado_el": datetime(2026, 9, 28, 17, 30), "estado": "analizado"},
 ]
 CARGAS_DEMO_TOTAL = 20
 
