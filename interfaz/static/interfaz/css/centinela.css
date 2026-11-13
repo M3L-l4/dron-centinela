@@ -340,3 +340,11 @@ a.ct-btn{text-decoration:none}
 .modal{--bs-modal-padding:var(--space-5);--bs-modal-header-padding:var(--space-5) var(--space-5) 0;--bs-modal-header-border-width:0;--bs-modal-footer-border-width:0;--bs-modal-footer-gap:var(--space-3);--bs-modal-border-radius:var(--radius-md);--bs-modal-border-color:var(--border);--bs-modal-color:var(--ink);--bs-modal-width:520px}
 .modal-title{font:var(--text-heading)}
 .modal .ct-dl-row:first-child{border-top:0}
+
+/* Sin clasificar: datos o referencia insuficientes (nunca se pinta de verde) */
+.ct-badge--sin{background:var(--surface-sunken);color:var(--ink-muted)}
+.ct-map .row--sin{fill:var(--surface-sunken);stroke:var(--ink-muted);stroke-dasharray:3 3}
+.ct-chip--sin{border-style:dashed;color:var(--ink-muted)}
+.ct-statusbar-seg--sin{background:var(--surface-sunken);border:1.500px dashed var(--ink-muted)}
+.ct-swatch--bar-sin{background:var(--surface-sunken);border-color:var(--ink-muted);border-style:dashed}
+.ct-photo img[src$=".jpg"]{object-fit:cover}

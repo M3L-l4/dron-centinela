@@ -32,10 +32,35 @@ python manage.py runserver
 Si PowerShell bloquea la activación del entorno virtual, ejecutar una vez
 `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` y repetir el paso.
 
+## Análisis de las imágenes del dron
+
+El análisis está en el paquete `procesamiento/` (numpy, OpenCV y rasterio, sin Django) y corre en
+segundo plano. Cada carga aparece *En proceso* en la tabla de Cargas; `procesar_vuelos` la deja
+*Analizado* (o *Analizado, sin clasificar*, con el motivo) o *Error*. Para vuelos grandes conviene
+importar la carpeta copiada de la tarjeta SD en vez de subirla por el navegador. Sin `--copiar` los
+archivos se quedan en esa carpeta y no hay que moverla; con `--copiar` se guardan en `media/`:
+
+```
+python manage.py importar_carpeta D:\DCIM\DJI_202609101521_004 --zona A-3 --hilera 15
+python manage.py procesar_vuelos --una-vez
+python manage.py reporte_alineacion
+```
+
+`reporte_alineacion` muestra la correlación ECC por vuelo, disparo y banda, para recalibrar el
+umbral con vuelos cenitales reales.
+
+Para probar sin el dron: `python manage.py generar_vuelo_sintetico` y luego `procesar_vuelos --una-vez`.
+Los datos sintéticos quedan marcados como tales.
+
+Los umbrales son provisionales o heurísticos y los hallazgos son posibles causas por revisar, no
+diagnósticos. Detalles, supuestos y referencias en `docs/modelo_de_analisis.md`; las etiquetas XMP
+que trae el dron, en `docs/metadatos_dron.md`.
+
 ## Notas
 
 - La carpeta `.venv` y la base de datos `db.sqlite3` no se suben al repositorio.
 - Las fotografías del dron no se suben al repositorio; se comparten por Google Drive.
+  Las carpetas `datos_muestra/` y `dataset/` están en `.gitignore`.
 - La plataforma funciona sin internet: Bootstrap 5.3.8 y Chart.js 4.6.1 están
   en `interfaz/static/interfaz/vendor/` (con sus licencias MIT) y la tipografía
   Public Sans en `interfaz/static/interfaz/fonts/`. No se usa ningún CDN.

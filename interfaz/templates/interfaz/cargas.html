@@ -105,7 +105,7 @@
       <p class="ct-muted">El análisis de cada carga se hace en segundo plano</p>
     </div>
     <table class="ct-table">
-      <thead><tr><th>Fecha del vuelo</th><th>Tipo de vuelo</th><th>Zona / Hilera</th><th class="num">N° Imágenes</th><th>Cargado el</th><th>Estado</th></tr></thead>
+      <thead><tr><th>Fecha del vuelo</th><th>Tipo de vuelo</th><th>Zona / Hilera</th><th class="num">N° Disparos</th><th>Cargado el</th><th>Estado</th></tr></thead>
       <tbody>
         {% for f in filas %}
         <tr>
@@ -114,7 +114,7 @@
           <td>{{ f.ubicacion }}</td>
           <td class="num">{{ f.imagenes }}</td>
           <td class="ct-num">{{ f.cargado_el|date:"d/m/Y H:i" }}</td>
-          <td>{% include "interfaz/parciales/badge.html" with nivel=f.tono texto=f.estado %}</td>
+          <td{% if f.mensaje %} title="{{ f.mensaje }}"{% endif %}>{% include "interfaz/parciales/badge.html" with nivel=f.tono texto=f.estado %}{% if f.mensaje %}<span class="visually-hidden"> · {{ f.mensaje }}</span>{% endif %}</td>
         </tr>
         {% endfor %}
       </tbody>

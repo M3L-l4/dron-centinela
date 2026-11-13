@@ -30,7 +30,7 @@
       <div class="ct-input" style="height:44px" role="button" aria-label="Rango de fechas"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17"/><path d="M8 3v4"/><path d="M16 3v4"/></svg><span>{{ detalle_desde|date:"d/m/Y" }} a {{ detalle_hasta|date:"d/m/Y" }}</span><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></div>
     </div>
     <table class="ct-table">
-      <thead><tr><th>Fecha</th><th>Zona/Hilera</th><th class="num">N° Imágenes</th><th class="num">Anomalías</th><th>Estado</th></tr></thead>
+      <thead><tr><th>Fecha</th><th>Zona/Hilera</th><th class="num">N° Disparos</th><th class="num">Anomalías</th><th>Estado</th></tr></thead>
       <tbody>
         {% for d in detalle %}
         <tr>

@@ -7,7 +7,7 @@ códigos: "ok" (Normal), "warn" (Observación) y "danger" (Acción inmediata).
 
 from datetime import date, datetime
 
-NIVELES = {"ok": "Normal", "warn": "Observación", "danger": "Acción inmediata"}
+NIVELES = {"ok": "Normal", "warn": "Observación", "danger": "Acción inmediata", "sin": "Sin clasificar"}
 
 CASA_SOMBRA = "Pampa Concordia"
 VUELO_ACTUAL = date(2026, 10, 12)

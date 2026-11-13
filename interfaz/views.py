@@ -1,5 +1,9 @@
+from pathlib import Path
+
+from django.conf import settings
 from django.contrib import messages
 from django.core.files.storage import default_storage
+from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -7,15 +11,39 @@ from django.utils import timezone
 from django.utils.dateformat import format as formato_fecha
 
 from . import datos_demo as demo
+from . import resultados
 from .forms import CargaForm
-from .models import Carga, Zona
+from .models import Carga, Vuelo, Zona
+from .servicios.registro import registrar_vuelo
 
-# Por ahora las pantallas muestran los datos de ejemplo de datos_demo.py.
-# Más adelante cada vista leerá sus datos de la base de datos.
+# Las pantallas leen los ResultadoHilera de la última jornada procesada (resultados.py).
+# Mientras no haya ninguna, siguen mostrando los datos de ejemplo de datos_demo.py.
 
-GRAVEDAD = {"ok": 0, "warn": 1, "danger": 2}
+GRAVEDAD = resultados.GRAVEDAD  # "sin" (sin clasificar) < "ok" < "warn" < "danger"
 TONO_CARGA = {"analizado": "ok", "revisado": "ok", "por_revisar": "neutral", "por_analizar": "neutral"}
+# Estado del Vuelo tal como se muestra en la tabla Cargas: (texto, tono).
+ESTADO_VUELO = {
+    Vuelo.Estado.PENDIENTE: ("En proceso", "neutral"), Vuelo.Estado.PROCESANDO: ("En proceso", "neutral"),
+    Vuelo.Estado.PROCESADO: ("Analizado", "ok"), Vuelo.Estado.ERROR: ("Error", "danger"),
+}
 HILERAS_POR_ZONA = 6
+
+
+def _datos():
+    """Datos de las pantallas: la última jornada procesada o, si no hay, los de ejemplo."""
+    real = resultados.jornada()
+    if real is None:
+        return {
+            "real": False, "zonas": demo.ZONAS, "vuelo": demo.VUELO_ACTUAL, "tipo_vuelo": demo.TIPO_VUELO_ACTUAL,
+            "comparacion": demo.COMPARACION_VUELO_ANTERIOR, "ultimos": demo.ULTIMOS_ANALISIS, "malla": demo.MALLA,
+            "historial": demo.HISTORIAL_ANOMALIAS, "detalle": demo.DETALLE_HILERAS,
+            "detalle_total": demo.DETALLE_HILERAS_TOTAL,
+        }
+    return {
+        "real": True, "zonas": real["zonas"], "vuelo": real["fecha"], "tipo_vuelo": "interior",
+        "comparacion": real["comparacion"], "ultimos": real["ultimos"], "malla": real["malla"],
+        "historial": real["historial"], "detalle": real["detalle"], "detalle_total": real["detalle_total"],
+    }
 
 
 def _es_xhr(request):
@@ -27,16 +55,19 @@ def _es_xhr(request):
 def _hileras(zona):
     """Números de hilera de la zona, con su nivel de alerta."""
     indice = int(zona["codigo"][-1]) - 1
-    niveles = {a["hilera"]: a["nivel"] for a in zona["alertas"]}
+    # Con datos reales, una hilera sin resultado queda "sin" clasificar; en el ejemplo, "ok".
+    niveles = dict(zona.get("niveles", {}))
+    niveles.update({a["hilera"]: a["nivel"] for a in zona["alertas"]})
+    defecto = "sin" if zona.get("real") else "ok"
     primera = indice * HILERAS_POR_ZONA + 1
     return [
-        {"numero": n, "nivel": niveles.get(n, "ok")}
+        {"numero": n, "nivel": niveles.get(n, defecto)}
         for n in range(primera, primera + HILERAS_POR_ZONA)
     ]
 
 
 def _nivel_zona(zona):
-    return max((a["nivel"] for a in zona["alertas"]), key=GRAVEDAD.get, default="ok")
+    return max((h["nivel"] for h in _hileras(zona)), key=GRAVEDAD.get)
 
 
 def _foto(foto, hilera=None):
@@ -53,7 +84,10 @@ def _foto(foto, hilera=None):
             x, y = d["x"] + 3 * escala, d["y"] + 3 * escala
         detecciones.append({
             **d,
-            "tag": {"x": f"{x:.1f}", "y": f"{y:.1f}", "escala": f"{escala:.3f}", "ancho": len(d["etiqueta"]) * 8 + 21},
+            # Texto con punto decimal: con LANGUAGE_CODE es-cl la plantilla escribiría "163,9",
+            # que no es una longitud SVG válida.
+            **{clave: f"{d[clave]:.1f}" for clave in ("x", "y", "w", "h")},
+            "tag":{"x": f"{x:.1f}", "y": f"{y:.1f}", "escala": f"{escala:.3f}", "ancho": len(d["etiqueta"]) * 8 + 21},
         })
     n = len(detecciones)
     marcadas = "sin detecciones" if n == 0 else f"con {n} detección marcada" if n == 1 else f"con {n} detecciones marcadas"
@@ -62,12 +96,13 @@ def _foto(foto, hilera=None):
         **foto,
         "detecciones": detecciones,
         "descripcion": f"Fotografía cenital de hojas de tomate {marcadas}",
-        "leyenda": f"Imagen RGB · Hilera {hilera}" if hilera else "",
+        "leyenda": (f"Imagen RGB · Hilera {hilera}" if foto.get("url") or foto.get("fondo")
+                    else f"Sin imagen RGB · Hilera {hilera}") if hilera else "",
     }
 
 
-def _zona(codigo):
-    zona = next((z for z in demo.ZONAS if z["codigo"] == codigo), None)
+def _zona(codigo, datos):
+    zona = next((z for z in datos["zonas"] if z["codigo"] == codigo), None)
     if zona is None:
         return None
     hileras = _hileras(zona)
@@ -83,15 +118,15 @@ def _zona(codigo):
         "primera": hileras[0]["numero"],
         "ultima": hileras[-1]["numero"],
         "tramo": "tramo norte" if codigo.startswith("A") else "tramo sur",
-        "ultima_captura": demo.VUELO_ACTUAL,
+        "ultima_captura": datos["vuelo"],
         "foto": foto,
     }
 
 
-def _mapa(seleccionada):
+def _mapa(seleccionada, datos):
     """Posiciones (en unidades del SVG) de cada zona e hilera del mapa."""
     zonas = []
-    for zona in demo.ZONAS:
+    for zona in datos["zonas"]:
         lado_a = zona["codigo"].startswith("A")
         indice = int(zona["codigo"][-1]) - 1
         x0 = 20 + indice * 173.5
@@ -126,11 +161,11 @@ def _mapa(seleccionada):
     return zonas
 
 
-def _alertas():
+def _alertas(datos):
     """Hileras con alerta, de la más urgente a la menos."""
     alertas = [
         {**a, "zona": z["codigo"], "foto": _foto(a["foto"])}
-        for z in demo.ZONAS for a in z["alertas"]
+        for z in datos["zonas"] for a in z["alertas"]
     ]
     alertas.sort(key=lambda a: (GRAVEDAD[a["nivel"]], a["detecciones"]), reverse=True)
     return alertas
@@ -139,41 +174,45 @@ def _alertas():
 # Pantallas
 
 def inicio(request):
-    alertas = _alertas()
+    datos = _datos()
+    alertas = _alertas(datos)
     # Cada hilera cruza la casa: su tramo norte está en una zona A y el sur
-    # en la zona B del mismo número. Una hilera vale lo que su peor tramo.
+    # en la zona B del mismo número. Una hilera vale lo que su peor tramo
+    # (un tramo sin clasificar no tapa a otro clasificado).
     por_hilera = {}
-    for zona in demo.ZONAS:
+    for zona in datos["zonas"]:
         for h in _hileras(zona):
-            por_hilera[h["numero"]] = max(por_hilera.get(h["numero"], "ok"), h["nivel"], key=GRAVEDAD.get)
+            por_hilera[h["numero"]] = max(por_hilera.get(h["numero"], "sin"), h["nivel"], key=GRAVEDAD.get)
     total_hileras = len(por_hilera)
     conteo = {nivel: list(por_hilera.values()).count(nivel) for nivel in GRAVEDAD}
-    zonas = {z["codigo"]: _zona(z["codigo"]) for z in demo.ZONAS}
+    zonas = {z["codigo"]: _zona(z["codigo"], datos) for z in datos["zonas"]}
     return render(request, "interfaz/inicio.html", {
         "seccion": "inicio",
+        "datos_reales": datos["real"],
         "casa_sombra": demo.CASA_SOMBRA,
-        "vuelo": demo.VUELO_ACTUAL,
-        "tipo_vuelo": demo.TIPO_VUELO_ACTUAL,
-        "imagenes": sum(z["metricas"]["imagenes"] for z in demo.ZONAS),
-        "n_zonas": len(demo.ZONAS),
+        "vuelo": datos["vuelo"],
+        "tipo_vuelo": datos["tipo_vuelo"],
+        "imagenes": sum(z["metricas"]["imagenes"] for z in datos["zonas"]),
+        "n_zonas": len(datos["zonas"]),
         "total_hileras": total_hileras,
         "conteo": conteo,
         "alertas": alertas,
-        "comparacion": demo.COMPARACION_VUELO_ANTERIOR,
-        "ultimos_analisis": [zonas[c] for c in demo.ULTIMOS_ANALISIS],
-        "malla": demo.MALLA,
+        "comparacion": datos["comparacion"],
+        "ultimos_analisis": [zonas[c] for c in datos["ultimos"]],
+        "malla": datos["malla"],
     })
 
 
 def zonas(request):
-    zona = _zona(request.GET.get("zona", "")) or _zona(demo.ZONA_INICIAL)
+    datos = _datos()
+    zona = _zona(request.GET.get("zona", ""), datos) or _zona(demo.ZONA_INICIAL, datos)
     contexto = {"seccion": "zonas", "zona": zona}
     if request.GET.get("parcial"):
         return render(request, "interfaz/parciales/panel_zona.html", contexto)
     contexto.update({
         "casa_sombra": demo.CASA_SOMBRA,
-        "vuelo": demo.VUELO_ACTUAL,
-        "mapa": _mapa(zona["codigo"]),
+        "vuelo": datos["vuelo"],
+        "mapa": _mapa(zona["codigo"], datos),
     })
     return render(request, "interfaz/zonas.html", contexto)
 
@@ -193,15 +232,56 @@ def _guardar_carga(form):
     carpeta = f"cargas/{timezone.localtime():%Y%m%d-%H%M%S}-{tipo}-{ubicacion}"
     for archivo in archivos:
         default_storage.save(default_storage.generate_filename(f"{carpeta}/{archivo.name}"), archivo)
-    return Carga.objects.create(
-        fecha_vuelo=datos["fecha_vuelo"],
-        tipo=tipo,
-        n_imagenes=len(archivos),
-        carpeta=carpeta,
-        zona=zona,
-        hilera=hilera,
-        sector=sector,
-    )
+    with transaction.atomic():
+        carga = Carga.objects.create(
+            fecha_vuelo=datos["fecha_vuelo"],
+            tipo=tipo,
+            n_imagenes=len(archivos),
+            carpeta=carpeta,
+            zona=zona,
+            hilera=hilera,
+            sector=sector,
+        )
+        # Cada Carga crea su Vuelo PENDIENTE; lo analiza `procesar_vuelos`.
+        registrar_vuelo(carga, Path(settings.MEDIA_ROOT) / carpeta)
+    return carga
+
+
+def _fila_carga(carga):
+    """Fila de la tabla: con Vuelo, su estado real y el número de disparos (no de archivos)."""
+    fila = {
+        "fecha_vuelo": carga.fecha_vuelo,
+        "tipo": carga.get_tipo_display(),
+        "ubicacion": carga.ubicacion,
+        "imagenes": carga.n_imagenes,
+        "cargado_el": carga.cargado_el,
+        "tono": TONO_CARGA[carga.estado],
+        "estado": carga.get_estado_display(),
+        "mensaje": "",
+    }
+    vuelo = getattr(carga, "vuelo", None)
+    if vuelo is not None:
+        estado, tono = ESTADO_VUELO[vuelo.estado]
+        fila.update({"imagenes": vuelo.n_disparos, "tono": tono, "estado": estado, "mensaje": vuelo.mensaje_error})
+        if vuelo.estado == Vuelo.Estado.PROCESADO and vuelo.tipo == Vuelo.Tipo.INTERIOR:
+            motivo = _sin_clasificar(vuelo)
+            if motivo:
+                fila.update({"estado": "Analizado, sin clasificar", "tono": "warn", "mensaje": motivo})
+    return fila
+
+
+def _sin_clasificar(vuelo):
+    """Motivo si el vuelo procesado no clasificó ninguna hilera; "" si clasificó alguna."""
+    resultados_vuelo = list(vuelo.resultados.all())
+    if any(r.nivel for r in resultados_vuelo):
+        return ""
+    motivos = [r.motivo.get("resumen") for r in resultados_vuelo if r.motivo.get("resumen")]
+    if not motivos:
+        principal = (vuelo.imagenes.filter(banda="RGB").exclude(metricas=None).first()
+                     or vuelo.imagenes.filter(banda="R").exclude(metricas=None).first())
+        motivo = (principal.metricas or {}).get("motivo") if principal else ""
+        motivos = [motivo or "no se asignó ninguna hilera"]
+    return "Sin clasificar: " + " | ".join(motivos)
 
 
 def cargas(request):
@@ -225,18 +305,7 @@ def cargas(request):
     else:
         form = CargaForm()
 
-    filas = [
-        {
-            "fecha_vuelo": c.fecha_vuelo,
-            "tipo": c.get_tipo_display(),
-            "ubicacion": c.ubicacion,
-            "imagenes": c.n_imagenes,
-            "cargado_el": c.cargado_el,
-            "tono": TONO_CARGA[c.estado],
-            "estado": c.get_estado_display(),
-        }
-        for c in Carga.objects.select_related("zona", "hilera", "sector")
-    ]
+    filas = [_fila_carga(c) for c in Carga.objects.select_related("zona", "hilera", "sector", "vuelo").prefetch_related("vuelo__resultados")]
     filas += [
         {
             **c,
@@ -255,9 +324,8 @@ def cargas(request):
     })
 
 
-def _grafico_historial():
+def _grafico_historial(historial):
     """Datos del gráfico de barras apiladas de Reportes (los dibuja Chart.js)."""
-    historial = demo.HISTORIAL_ANOMALIAS
     return {
         "etiquetas": [formato_fecha(v["fecha"], "d b") for v in historial],
         "fechas": [formato_fecha(v["fecha"], "j \\d\\e F") for v in historial],
@@ -267,14 +335,15 @@ def _grafico_historial():
 
 
 def reportes(request):
-    detalle = demo.DETALLE_HILERAS
+    datos = _datos()
+    detalle, historial = datos["detalle"], datos["historial"]
     return render(request, "interfaz/reportes.html", {
         "seccion": "reportes",
-        "grafico": _grafico_historial(),
-        "desde": demo.HISTORIAL_ANOMALIAS[0]["fecha"],
-        "hasta": demo.HISTORIAL_ANOMALIAS[-1]["fecha"],
+        "grafico": _grafico_historial(historial),
+        "desde": historial[0]["fecha"],
+        "hasta": historial[-1]["fecha"],
         "detalle": detalle,
-        "detalle_desde": min(d["fecha"] for d in detalle),
-        "detalle_hasta": max(d["fecha"] for d in detalle),
-        "detalle_total": demo.DETALLE_HILERAS_TOTAL,
+        "detalle_desde": min((d["fecha"] for d in detalle), default=None),
+        "detalle_hasta": max((d["fecha"] for d in detalle), default=None),
+        "detalle_total": datos["detalle_total"],
     })

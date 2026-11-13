@@ -1,0 +1,30 @@
+# Umbrales de clasificación de hileras. Todos son PROVISIONALES o HEURÍSTICOS:
+# no se calibraron con datos de esta casa sombra. La referencia es la propia jornada
+# (todos los vuelos interiores procesados de la misma fecha). No hay umbrales absolutos
+# de índice: varían durante el ciclo del cultivo [P15] y sin panel no hay reflectancia absoluta.
+
+[referencia]
+min_hileras_validas = 6          # HEURÍSTICA: menos hileras válidas -> "referencia insuficiente"
+
+[z_ndre]
+constante = 0.6745               # [IH93] z modificado = 0,6745 (x - mediana) / MAD
+piso_mad_frac = 0.01             # HEURÍSTICA: MAD mínima = 1 % de la mediana
+observacion = -2.0               # HEURÍSTICA
+accion = -3.5                    # [IH93] convención para datos atípicos
+
+[suficiencia]
+percentil = 90                   # HEURÍSTICA inspirada en el índice de suficiencia de N [SENS24]
+observacion = 0.95               # HEURÍSTICA [SENS24]
+accion = 0.90                    # HEURÍSTICA [SENS24]
+
+[cambio]
+observacion = 0.90               # HEURÍSTICA: cociente neto de la tendencia de la jornada [P23]
+accion = 0.80                    # HEURÍSTICA [P23]
+
+[dano_foliar]
+observacion = 5.0                # HEURÍSTICA: % del dosel con clorosis o necrosis
+accion = 15.0                    # HEURÍSTICA
+
+[plausibilidad]
+ndvi_min = 0.2                   # HEURÍSTICA: NDVI mediano de la jornada fuera de rango
+ndvi_max = 0.95                  # HEURÍSTICA  -> "revisar calibración o máscara"

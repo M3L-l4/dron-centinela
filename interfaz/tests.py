@@ -216,7 +216,9 @@ class CargasTests(TestCase):
         tabla = self.client.get(reverse("interfaz:cargas"))
         self.assertContains(tabla, "Exterior · malla")
         self.assertContains(tabla, "<td>TECHO-3</td>", html=False)
-        self.assertContains(tabla, "Por analizar")
+        # La tabla muestra el estado real del Vuelo que creó la carga.
+        self.assertContains(tabla, "En proceso")
+        self.assertEqual(carga.vuelo.estado, "PENDIENTE")
         self.assertContains(tabla, "Mostrando 6 de 21 cargas.")
 
     def test_interior_con_zona_y_sin_hilera(self):

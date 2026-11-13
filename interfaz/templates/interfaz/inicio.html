@@ -16,7 +16,7 @@
     <div class="col d-flex"><div class="ct-card ct-kpi w-100">
       <span class="ct-kpi-icon"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 17 5-5 4 4 3-3 4.5 4.5"/></svg></span>
       <div>
-        <p class="ct-kpi-label">Imágenes Cargadas</p>
+        <p class="ct-kpi-label">{% if datos_reales %}Disparos Analizados{% else %}Imágenes Cargadas{% endif %}</p>
         <p class="ct-kpi-value">{{ imagenes }}</p>
         <p class="ct-kpi-note">Vuelo {{ tipo_vuelo }} del {{ vuelo|date:"d b Y" }}</p>
       </div>
@@ -50,11 +50,13 @@
           <span class="ct-statusbar-seg ct-statusbar-seg--ok" style="flex:{{ conteo.ok }}" title="Normal: {{ conteo.ok }} hileras"></span>
           {% if conteo.warn %}<span class="ct-statusbar-seg ct-statusbar-seg--warn" style="flex:{{ conteo.warn }}" title="Observación: {{ conteo.warn }} hilera{{ conteo.warn|pluralize }}"></span>{% endif %}
           {% if conteo.danger %}<span class="ct-statusbar-seg ct-statusbar-seg--danger" style="flex:{{ conteo.danger }}" title="Acción inmediata: {{ conteo.danger }} hilera{{ conteo.danger|pluralize }}"></span>{% endif %}
+          {% if conteo.sin %}<span class="ct-statusbar-seg ct-statusbar-seg--sin" style="flex:{{ conteo.sin }}" title="Sin clasificar: {{ conteo.sin }} hilera{{ conteo.sin|pluralize }}"></span>{% endif %}
         </div>
         <div class="ct-legend" style="margin-top:var(--space-3);gap:var(--space-5)">
           <span class="ct-legend-item"><i class="ct-swatch ct-swatch--bar-ok"></i><strong>{{ conteo.ok }}</strong>Normal</span>
           <span class="ct-legend-item"><i class="ct-swatch ct-swatch--bar-warn"></i><strong>{{ conteo.warn }}</strong>Observación</span>
           <span class="ct-legend-item"><i class="ct-swatch ct-swatch--bar-danger"></i><strong>{{ conteo.danger }}</strong>Acción inmediata</span>
+          {% if conteo.sin %}<span class="ct-legend-item"><i class="ct-swatch ct-swatch--bar-sin"></i><strong>{{ conteo.sin }}</strong>Sin clasificar</span>{% endif %}
         </div>
       </section>
 
@@ -93,7 +95,7 @@
           <li class="ct-list-item">
             <div>
               <p class="ct-list-title">Zona {{ z.codigo }}</p>
-              <p class="ct-list-sub">{{ z.metricas.imagenes }} imágenes · {{ z.ultima_captura|date:"d b" }}</p>
+              <p class="ct-list-sub">{{ z.metricas.imagenes }} {% if datos_reales %}disparos{% else %}imágenes{% endif %} · {{ z.ultima_captura|date:"d b" }}</p>
             </div>
             {% include "interfaz/parciales/badge.html" with nivel="ok" texto="Completado" %}
           </li>
@@ -104,10 +106,14 @@
       <section class="ct-card" style="flex:none">
         <div class="ct-card-head">
           <h2 class="ct-card-title">Malla antiáfido</h2>
-          {% include "interfaz/parciales/badge.html" with nivel="neutral" texto="Por revisar" %}
+          {% if malla %}{% include "interfaz/parciales/badge.html" with nivel="neutral" texto="Por revisar" %}{% endif %}
         </div>
+        {% if malla %}
         <p>Vuelo exterior del {{ malla.fecha|date:"d b Y" }}</p>
         <p class="ct-caption" style="margin-top:var(--space-1)">{{ malla.fotos }} fotografías del techo y los laterales esperan revisión.</p>
+        {% else %}
+        <p class="ct-caption">Todavía no hay vuelos exteriores registrados.</p>
+        {% endif %}
         <button type="button" class="btn btn-outline-primary ct-btn w-100 mt-3">Revisar malla</button>
       </section>
     </div>

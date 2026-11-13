@@ -1,0 +1,84 @@
+# Configuración del procesamiento de Centinela.
+# Los umbrales de clasificación están aparte, en umbrales.toml.
+# PROVISIONAL = valor inicial por ajustar con vuelos cenitales reales.
+# HEURÍSTICA  = regla práctica sin respaldo experimental propio.
+
+[nombres]
+# Archivos de un disparo: DJI_AAAAMMDDHHMMSS_NNNN_<sufijo>.<ext>  (se compara sin distinguir mayúsculas)
+disparo = '^DJI_(?P<fecha>\d{14})_(?P<num>\d{4})_(?P<sufijo>D|F|MS_G|MS_R|MS_RE|MS_NIR)\.(?:JPG|JPEG|TIF|TIFF)$'
+# Archivos de posicionamiento de la misión: DJI_AAAAMMDDHHMM_NNN_<tipo>.<ext>. Solo se guarda su ruta.
+posicionamiento = '^DJI_(?P<fecha>\d{12})_(?P<mision>\d{3})_(?P<tipo>PPKNAV|PPKOBS|PPKRAW|Timestamp)\.(?:NAV|OBS|BIN|MRK)$'
+
+[nombres.bandas]
+# Sufijo del nombre -> banda del modelo Imagen.
+D = "RGB"
+F = "F"        # falso color del dron: solo previsualización, no entra al análisis
+MS_G = "G"
+MS_R = "R"
+MS_RE = "RE"
+MS_NIR = "NIR"
+
+[calibracion]
+# Factores de panel de reflectancia por banda (G, R, RE, NIR). Sin panel: calibración RELATIVA.
+# Ejemplo cuando exista un panel medido:  panel = { G = 1.0, R = 1.0, RE = 1.0, NIR = 1.0 }
+panel = {}
+
+[alineacion]
+banda_referencia = "R"
+umbral_ecc = 0.70          # PROVISIONAL (SUPUESTO S4): bajo esta correlación el disparo es "no confiable".
+                           # No bajarlo para aceptar tomas oblicuas; recalibrar con `manage.py reporte_alineacion`.
+escala_gruesa = 0.25       # paso grueso: prueba los puntos de partida a esta escala
+iteraciones_gruesa = 100
+escala = 0.5               # PROVISIONAL: paso fino; la ECC se calcula a esta escala para acelerar
+iteraciones = 50
+epsilon = 1e-6
+representacion = "gradiente"  # "gradiente" (magnitud, insensible al contraste invertido R/NIR) o "intensidad"
+suavizado = 5              # tamaño del filtro gaussiano interno de findTransformECC
+# Signo con que se usa la diferencia de RelativeOpticalCenter como punto de partida:
+# "auto" prueba ambos y se queda con la mayor correlación; 1 o -1 lo fija.
+signo_centro_optico = "auto"
+
+[mascara]
+metodo = "exg_exr"         # "exg_exr" sobre la RGB [MN08] u "otsu_ndvi"
+v_sombra = 45              # PROVISIONAL: V (0-255) bajo esto es sombra
+s_minima = 30              # HEURÍSTICA: S (0-255) bajo esto es plástico, poste o suelo gris
+apertura_px = 3            # HEURÍSTICA: apertura morfológica para quitar píxeles sueltos
+cierre_dosel_px = 25       # HEURÍSTICA: cierre que define el dosel donde se busca daño foliar
+cobertura_minima = 0.20    # HEURÍSTICA: bajo esto, "datos insuficientes"
+
+[indices]
+epsilon = 1e-6             # denominador mínimo; bajo esto el píxel se descarta
+
+[filas]
+regla = "central"          # "central" o "imagen_completa" (SUPUESTO ABIERTO, ver docs)
+lado_fft = 512             # la máscara se reduce a este lado para la FFT
+relacion_pico_minima = 6.0 # HEURÍSTICA: pico/mediana del espectro para aceptar una orientación
+periodo_min_frac = 0.04    # período de hileras aceptado, como fracción del lado de la imagen
+periodo_max_frac = 0.35    # HEURÍSTICA: exige ver al menos unas 3 hileras
+
+[dano_foliar]
+metodo = "hsv"             # "hsv" o "kmeans_lab" [REDALYC]
+k = 4                      # grupos de K-means
+area_minima_px = 30        # HEURÍSTICA: manchas más chicas no se reportan como región
+max_regiones = 3
+etiqueta = "Anomalía detectada"
+
+[dano_foliar.clorosis]     # PROVISIONAL, escala HSV de OpenCV (H 0-179)
+h_min = 20
+h_max = 34
+s_min = 60
+v_min = 80
+v_max = 255
+
+[dano_foliar.necrosis]     # PROVISIONAL, escala HSV de OpenCV
+h_min = 5
+h_max = 19
+s_min = 50
+v_min = 40
+v_max = 180
+
+[miniaturas]
+lado = 640
+
+[proceso]
+intervalo_segundos = 60
