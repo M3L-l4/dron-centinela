@@ -1,19 +1,23 @@
+from datetime import date
 from pathlib import Path
+from urllib.parse import urlencode
 
 from django.conf import settings
 from django.contrib import messages
 from django.core.files.storage import default_storage
 from django.db import transaction
 from django.http import JsonResponse
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateformat import format as formato_fecha
+from django.views.decorators.http import require_POST
 
 from . import datos_demo as demo
 from . import resultados
-from .forms import CargaForm
-from .models import Carga, Vuelo, Zona
+from . import revision_malla as rm
+from .forms import CargaForm, DanoManualForm
+from .models import Carga, DanoMalla, Imagen, SectorMalla, Vuelo, Zona
 from .servicios.registro import registrar_vuelo
 
 # Las pantallas leen los ResultadoHilera de la última jornada procesada (resultados.py).
@@ -215,6 +219,8 @@ def inicio(request):
         "comparacion": datos["comparacion"],
         "ultimos_analisis": ultimos,
         "malla": datos["malla"],
+        # Estado real del último vuelo exterior procesado; si no hay, la tarjeta usa "malla" (ejemplo).
+        "malla_revision": rm.resumen(),
     })
 
 
@@ -371,3 +377,140 @@ def reportes(request):
         "detalle_hasta": max((d["fecha"] for d in detalle), default=None),
         "detalle_total": datos["detalle_total"],
     })
+
+
+# Malla antiáfido
+
+def _url_malla(fecha=None, sector=None, imagen=None, comparar=False):
+    parametros = {clave: valor for clave, valor in (
+        ("fecha", fecha.isoformat() if fecha else None), ("sector", sector), ("imagen", imagen),
+        ("comparar", "1" if comparar else None)) if valor}
+    url = reverse("interfaz:malla")
+    return f"{url}?{urlencode(parametros)}" if parametros else url
+
+
+def _url_de_imagen(imagen):
+    return _url_malla(imagen.vuelo.fecha, imagen.sector.codigo if imagen.sector_id else None, imagen.pk)
+
+
+def _fecha_param(texto, disponibles):
+    try:
+        fecha = date.fromisoformat(texto or "")
+    except ValueError:
+        return disponibles[0] if disponibles else None
+    return fecha if fecha in disponibles else (disponibles[0] if disponibles else None)
+
+
+def malla(request):
+    fechas = rm.fechas()
+    fecha = _fecha_param(request.GET.get("fecha"), fechas)
+    sectores = rm.sectores(fecha) if fecha else []
+    sector = (next((s for s in sectores if s["codigo"] == request.GET.get("sector")), None)
+              or rm.por_defecto([s for s in sectores if s["imagenes"]]) or rm.por_defecto(sectores))
+    imagen = previa = None
+    fotos = []
+    if sector and sector["imagenes"]:
+        fotos = [{"obj": i, "id": i.pk, "url": rm.url_imagen(i), "numero": n,
+                  "danos": sum(d.estado != DanoMalla.Estado.DESCARTADO for d in i.danos_malla.all())}
+                 for n, i in enumerate(sector["imagenes"], start=1)]
+        elegida = next((f for f in fotos if str(f["id"]) == request.GET.get("imagen")), fotos[0])
+        imagen = rm.foto(elegida["obj"], elegida["numero"])
+        if request.GET.get("comparar"):
+            anterior = rm.anterior(elegida["obj"])
+            previa = rm.foto(anterior) if anterior else None
+    numeros = {f["id"]: f["numero"] for f in fotos}
+    detecciones = []
+    if sector:
+        for d in sorted(sector["danos"], key=lambda d: (d.estado != DanoMalla.Estado.PENDIENTE, -d.pk)):
+            detecciones.append({**rm.dano(d), "foto": numeros.get(d.imagen_id),
+                                "url_foto": _url_malla(fecha, sector["codigo"], d.imagen_id)})
+    return render(request, "interfaz/malla.html", {
+        "seccion": "malla",
+        "casa_sombra": demo.CASA_SOMBRA,
+        "fechas": fechas,
+        "fecha": fecha,
+        "datos_demo": bool(fecha) and rm.es_demo(fecha),
+        "sectores": sectores,
+        "sector": sector,
+        "fotos": fotos,
+        "imagen": imagen,
+        "comparar": bool(request.GET.get("comparar")) and imagen is not None,
+        "previa": previa,
+        "detecciones": detecciones,
+        "form": DanoManualForm(),
+        "severidades": DanoMalla.Severidad.choices,
+        "url_comparar": _url_malla(fecha, sector["codigo"] if sector else None, imagen["id"] if imagen else None,
+                                   comparar=True),
+        "url_sin_comparar": _url_malla(fecha, sector["codigo"] if sector else None, imagen["id"] if imagen else None),
+        "viewbox": f"0 0 {rm.ANCHO_SVG} {rm.ALTO_SVG}",
+    })
+
+
+@require_POST
+def malla_marcar(request):
+    form = DanoManualForm(request.POST)
+    if not form.is_valid():
+        errores = [e for lista in form.errors.values() for e in lista]
+        messages.error(request, "No se guardó la rotura: " + " ".join(errores))
+        imagen = Imagen.objects.filter(pk=request.POST.get("imagen")).select_related("vuelo", "sector").first()
+        return redirect(_url_de_imagen(imagen) if imagen and imagen.vuelo.tipo == Vuelo.Tipo.EXTERIOR else _url_malla())
+    imagen = form.cleaned_data["imagen"]
+    DanoMalla.objects.create(
+        imagen=imagen, region=form.region(), severidad=form.cleaned_data["severidad"],
+        origen=DanoMalla.Origen.MANUAL, estado=DanoMalla.Estado.CONFIRMADO, nota=form.cleaned_data["nota"].strip(),
+    )
+    messages.success(request, f"Se guardó una rotura {DanoMalla.Severidad(form.cleaned_data['severidad']).label.lower()} "
+                               f"en el sector {imagen.sector.codigo}.")
+    return redirect(_url_de_imagen(imagen))
+
+
+def _resolver(request, pk, estado):
+    dano = get_object_or_404(DanoMalla.objects.select_related("imagen__vuelo", "imagen__sector"), pk=pk)
+    actualizados = DanoMalla.objects.filter(
+        pk=pk, origen=DanoMalla.Origen.AUTOMATICO, estado=DanoMalla.Estado.PENDIENTE).update(estado=estado)
+    if actualizados:
+        verbo = "confirmó" if estado == DanoMalla.Estado.CONFIRMADO else "descartó"
+        messages.success(request, f"Se {verbo} la detección automática del sector {dano.imagen.sector.codigo}.")
+    elif dano.origen != DanoMalla.Origen.AUTOMATICO:
+        messages.error(request, "Solo las detecciones automáticas se confirman o descartan.")
+    else:
+        messages.error(request, f"La detección ya estaba {dano.get_estado_display().lower()}.")
+    return redirect(_url_de_imagen(dano.imagen))
+
+
+@require_POST
+def malla_confirmar(request, pk):
+    return _resolver(request, pk, DanoMalla.Estado.CONFIRMADO)
+
+
+@require_POST
+def malla_descartar(request, pk):
+    return _resolver(request, pk, DanoMalla.Estado.DESCARTADO)
+
+
+@require_POST
+def malla_sin_danos(request):
+    fechas = rm.fechas()
+    try:
+        fecha = date.fromisoformat(request.POST.get("fecha", ""))
+    except ValueError:
+        fecha = None
+    sector = SectorMalla.objects.filter(codigo=request.POST.get("sector", "")).first()
+    if fecha not in fechas or sector is None:
+        messages.error(request, "El vuelo o el sector no existen.")
+        return redirect(_url_malla())
+    volver = _url_malla(fecha, sector.codigo)
+    imagenes = rm.imagenes_de(fecha, sector)
+    if not imagenes.exists():
+        messages.error(request, f"El sector {sector.codigo} no tiene fotografías en este vuelo.")
+        return redirect(volver)
+    danos = DanoMalla.objects.filter(imagen__in=imagenes)
+    if danos.filter(estado=DanoMalla.Estado.PENDIENTE).exists():
+        messages.error(request, "Primero confirma o descarta las detecciones pendientes del sector.")
+        return redirect(volver)
+    if danos.filter(estado=DanoMalla.Estado.CONFIRMADO).exists():
+        messages.error(request, f"El sector {sector.codigo} tiene roturas confirmadas; no se puede marcar sin daños.")
+        return redirect(volver)
+    n = Imagen.objects.filter(pk__in=imagenes.values("pk")).update(revisada_en=timezone.now())
+    messages.success(request, f"Sector {sector.codigo} marcado sin daños ({n} {'foto revisada' if n == 1 else 'fotos revisadas'}).")
+    return redirect(volver)

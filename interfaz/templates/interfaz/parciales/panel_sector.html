@@ -1,0 +1,77 @@
+{% if sector %}
+<p class="ct-caption">Sector seleccionado</p>
+<div class="ct-card-head mb-1">
+  <h2 class="ct-page-title">{{ sector.codigo }}</h2>
+  {% include "interfaz/parciales/badge.html" with nivel=sector.estado.tono texto=sector.estado.texto %}
+</div>
+<p class="ct-muted mb-3">{{ sector.descripcion }} · vuelo del {{ fecha|date:"d b Y" }}</p>
+
+{% if not fotos %}
+<p class="ct-caption">Este sector no tiene fotografías en el vuelo elegido.</p>
+{% else %}
+<p class="ct-label mb-2">Fotografías ({{ fotos|length }})</p>
+<ul class="ct-miniaturas" aria-label="Fotografías del sector">
+  {% for f in fotos %}
+  <li><a href="?fecha={{ fecha|date:'Y-m-d' }}&amp;sector={{ sector.codigo }}&amp;imagen={{ f.id }}{% if comparar %}&amp;comparar=1{% endif %}" class="ct-miniatura"{% if f.id == imagen.id %} aria-current="true"{% endif %} aria-label="Foto {{ f.numero }}{% if f.danos %} · {{ f.danos }} rotura{{ f.danos|pluralize }}{% endif %}">{% if f.url %}<img src="{{ f.url }}" alt="">{% endif %}<span>{{ f.numero }}{% if f.danos %} · {{ f.danos }}{% endif %}</span></a></li>
+  {% endfor %}
+</ul>
+
+<div class="mt-3">
+  {% include "interfaz/parciales/visor_malla.html" with foto=imagen dibujable=True %}
+  <p class="ct-caption mt-2" id="ayuda-dibujo" hidden>Arrastra sobre la foto para dibujar el rectángulo de la rotura. Esc cancela.</p>
+</div>
+
+<form method="post" action="{% url 'interfaz:malla_marcar' %}" id="form-rotura" class="ct-form-rotura mt-3" hidden novalidate>
+  {% csrf_token %}
+  <input type="hidden" name="imagen" value="{{ imagen.id }}">
+  <input type="hidden" name="x" id="rotura-x"><input type="hidden" name="y" id="rotura-y">
+  <input type="hidden" name="w" id="rotura-w"><input type="hidden" name="h" id="rotura-h">
+  <fieldset>
+    <legend class="ct-label mb-2">Severidad</legend>
+    <div class="ct-seg ct-seg--sev">{% for valor, texto in severidades %}<label><input type="radio" name="severidad" value="{{ valor }}" required{% if forloop.first %} id="rotura-severidad"{% endif %}>{{ texto }}</label>{% endfor %}</div>
+  </fieldset>
+  <label class="ct-label mt-3 mb-2 d-block" for="rotura-nota">Nota <span class="ct-muted">(opcional)</span></label>
+  <textarea class="form-control" name="nota" id="rotura-nota" rows="2" maxlength="500" placeholder="Ej.: corte de 20 cm junto a la costura"></textarea>
+  <div class="alert alert-danger mt-3" id="rotura-error" role="alert" hidden></div>
+  <div class="ct-acciones mt-3">
+    <button type="submit" class="btn btn-primary ct-btn">Guardar rotura</button>
+    <button type="button" class="btn btn-outline-primary ct-btn" id="cancelar-rotura">Cancelar</button>
+  </div>
+</form>
+
+<div class="ct-acciones mt-3" id="acciones-sector">
+  <button type="button" class="btn btn-primary ct-btn" id="btn-marcar" aria-pressed="false">Marcar rotura</button>
+  {% if comparar %}<a class="btn btn-outline-primary ct-btn" href="{{ url_sin_comparar }}">Cerrar comparación</a>{% else %}<a class="btn btn-outline-primary ct-btn" href="{{ url_comparar }}#comparacion">Comparar con vuelo anterior</a>{% endif %}
+</div>
+<form method="post" action="{% url 'interfaz:malla_sin_danos' %}" class="mt-2">
+  {% csrf_token %}
+  <input type="hidden" name="fecha" value="{{ fecha|date:'Y-m-d' }}"><input type="hidden" name="sector" value="{{ sector.codigo }}">
+  <button type="submit" class="btn btn-outline-primary ct-btn w-100"{% if sector.estado.clave == "sin_danos" %} disabled{% endif %}>{% if sector.estado.clave == "sin_danos" %}Sector revisado sin daños{% else %}Marcar sector sin daños{% endif %}</button>
+</form>
+{% endif %}
+
+<p class="ct-label" style="margin:var(--space-4) 0 var(--space-2)">Detecciones ({{ detecciones|length }})</p>
+{% if detecciones %}
+<ul class="ct-list ct-detecciones">
+  {% for d in detecciones %}
+  <li class="ct-list-item">
+    <div class="ct-deteccion">
+      <p class="ct-list-title">{% include "interfaz/parciales/badge.html" with nivel=d.tono texto=d.obj.get_severidad_display %} <span>{{ d.obj.get_origen_display }}</span></p>
+      <p class="ct-list-sub">{{ d.obj.get_estado_display }} · confianza {{ d.confianza }} · <a href="{{ d.url_foto }}">foto {{ d.foto }}</a></p>
+      {% if d.obj.nota %}<p class="ct-caption">{{ d.obj.nota }}</p>{% endif %}
+    </div>
+    {% if d.resoluble %}
+    <div class="ct-acciones ct-acciones--mini">
+      <form method="post" action="{% url 'interfaz:malla_confirmar' d.id %}">{% csrf_token %}<button type="submit" class="btn btn-primary ct-btn">Confirmar</button></form>
+      <form method="post" action="{% url 'interfaz:malla_descartar' d.id %}">{% csrf_token %}<button type="submit" class="btn btn-outline-primary ct-btn">Descartar</button></form>
+    </div>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="ct-caption">Sin detecciones en este sector.</p>
+{% endif %}
+{% else %}
+<p class="ct-caption">No hay sectores de malla en la base de datos. Ejecuta <code>python manage.py cargar_demo</code>.</p>
+{% endif %}

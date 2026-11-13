@@ -3,7 +3,7 @@ from pathlib import Path
 from django import forms
 from django.utils import timezone
 
-from .models import Carga, Hilera, SectorMalla, Zona
+from .models import Carga, DanoMalla, Hilera, Imagen, SectorMalla, Vuelo, Zona
 
 EXTENSIONES = {".jpg", ".jpeg", ".tif", ".tiff"}
 # Primeros bytes de cada formato, para no confiar solo en la extensión.
@@ -147,3 +147,43 @@ class CargaForm(forms.Form):
         if errores:
             raise forms.ValidationError(errores)
         return archivos
+
+
+TAMANO_MINIMO_REGION = 0.005  # 0,5 % del lado de la foto
+
+
+class DanoManualForm(forms.Form):
+    """Rotura marcada a mano por el operador sobre una foto de un vuelo exterior procesado."""
+
+    imagen = forms.ModelChoiceField(
+        queryset=Imagen.objects.filter(banda=Imagen.Banda.RGB, sector__isnull=False,
+                                       vuelo__tipo=Vuelo.Tipo.EXTERIOR, vuelo__estado=Vuelo.Estado.PROCESADO),
+        error_messages={"invalid_choice": "La foto no pertenece a un vuelo exterior procesado.",
+                        "required": "Falta la foto."},
+    )
+    x = forms.FloatField(min_value=0, max_value=1)
+    y = forms.FloatField(min_value=0, max_value=1)
+    w = forms.FloatField(min_value=TAMANO_MINIMO_REGION, max_value=1)
+    h = forms.FloatField(min_value=TAMANO_MINIMO_REGION, max_value=1)
+    severidad = forms.ChoiceField(
+        label="Severidad", choices=DanoMalla.Severidad.choices,
+        error_messages={"required": "Elige la severidad.",
+                        "invalid_choice": "La severidad debe ser leve, moderada o grave."},
+    )
+    nota = forms.CharField(label="Nota", required=False, max_length=500, widget=forms.Textarea(attrs={"rows": 2}))
+
+    def clean(self):
+        datos = super().clean()
+        if any(campo in self.errors for campo in ("x", "y", "w", "h")):
+            # Un solo mensaje para la región, en lugar de uno por coordenada.
+            for campo in ("x", "y", "w", "h"):
+                self.errors.pop(campo, None)
+            raise forms.ValidationError("Dibuja un rectángulo sobre la foto (la región no es válida).")
+        x, y, w, h = (datos.get(c) for c in ("x", "y", "w", "h"))
+        if None not in (x, y, w, h) and (x + w > 1.0001 or y + h > 1.0001):
+            raise forms.ValidationError("El rectángulo se sale de la foto.")
+        return datos
+
+    def region(self):
+        d = self.cleaned_data
+        return {k: round(min(d[k], 1.0), 4) for k in ("x", "y", "w", "h")}

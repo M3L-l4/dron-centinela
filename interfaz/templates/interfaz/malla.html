@@ -1,0 +1,70 @@
+{% extends "interfaz/base.html" %}
+{% load static %}
+{% block titulo %}Malla antiáfido{% endblock %}
+{% block contenido %}
+<main class="ct-main">
+  <header class="ct-topbar">
+    <div>
+      <h1 class="ct-page-title">Malla antiáfido</h1>
+      <p class="ct-page-sub">Casa sombra · {{ casa_sombra }} · techo y laterales</p>
+      {% if datos_demo %}<span class="ct-badge ct-badge--neutral" id="etiqueta-demo" title="Vuelo creado con python manage.py cargar_demo_malla">DEMO · datos de demostración</span>{% endif %}
+    </div>
+    {% if fechas %}
+    <form class="ct-field" method="get" id="form-fecha">
+      <label class="ct-input" for="selector-fecha"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17"/><path d="M8 3v4"/><path d="M16 3v4"/></svg><span class="visually-hidden">Vuelo exterior</span><select name="fecha" id="selector-fecha" aria-label="Elegir vuelo exterior por fecha">{% for f in fechas %}<option value="{{ f|date:'Y-m-d' }}"{% if f == fecha %} selected{% endif %}>Vuelo exterior del {{ f|date:"d b Y" }}</option>{% endfor %}</select><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></label>
+      <noscript><button type="submit" class="btn btn-outline-primary ct-btn">Ver vuelo</button></noscript>
+    </form>
+    {% endif %}
+  </header>
+
+  {% for m in messages %}
+  <div class="alert alert-{% if m.level_tag == 'error' %}danger{% else %}{{ m.level_tag|default:'success' }}{% endif %}" role="{% if m.level_tag == 'error' %}alert{% else %}status{% endif %}">{% if m.level_tag == 'error' %}{% include "interfaz/parciales/badge.html" with nivel="danger" texto="No se guardó" %}{% else %}{% include "interfaz/parciales/badge.html" with nivel="ok" texto="Guardado" %}{% endif %}<span>{{ m }}</span></div>
+  {% endfor %}
+
+  {% if not fecha %}
+  <section class="ct-card">
+    <p class="ct-list-title">Aún no hay vuelos exteriores procesados</p>
+    <p class="ct-caption mt-1">Sube las fotos de la malla en Cargas (vuelo exterior) y ejecuta <code>python manage.py procesar_vuelos</code>.</p>
+  </section>
+  {% else %}
+  <div class="ct-row">
+    <section class="ct-card" style="flex:1">
+      <div class="ct-card-head">
+        <h2 class="ct-card-title">Casa sombra · techo y 4 laterales</h2>
+      </div>
+      <div class="ct-legend ct-legend--malla mb-3" aria-label="Estados de los sectores">
+        <span class="ct-legend-item"><i class="ct-swatch ct-swatch--sin"></i>Sin fotografías</span>
+        <span class="ct-legend-item"><i class="ct-swatch ct-swatch--revisar"></i>Por revisar</span>
+        <span class="ct-legend-item"><i class="ct-swatch ct-swatch--ok"></i>Sin daños</span>
+        <span class="ct-legend-item"><i class="ct-swatch ct-swatch--warn"></i>Daño leve o moderado</span>
+        <span class="ct-legend-item"><i class="ct-swatch ct-swatch--danger"></i>Daño grave</span>
+      </div>
+      {% include "interfaz/parciales/esquema_malla.html" %}
+      <p class="ct-card-foot">Vista en planta: el techo en 6 paños de oeste a este y los 4 laterales alrededor. Toca un sector para revisar sus fotos.</p>
+    </section>
+    <aside class="ct-card ct-aside ct-aside--malla" id="panel-sector">
+      {% include "interfaz/parciales/panel_sector.html" %}
+    </aside>
+  </div>
+  {% if comparar %}
+  <section class="ct-card" id="comparacion" aria-label="Comparación con el vuelo anterior">
+    <div class="ct-card-head">
+      <h2 class="ct-card-title">Sector {{ sector.codigo }} · comparación con el vuelo anterior</h2>
+      <a class="btn btn-outline-primary ct-btn" href="{{ url_sin_comparar }}">Cerrar comparación</a>
+    </div>
+    <div class="ct-compara">
+      <figure>
+        {% include "interfaz/parciales/visor_malla.html" with foto=previa vacio="No hay un vuelo exterior anterior con fotos de este sector." %}
+        <figcaption class="ct-caption mt-2">{% if previa %}Vuelo anterior · {{ previa.fecha|date:"d b Y" }}{% else %}Vuelo anterior{% endif %}</figcaption>
+      </figure>
+      <figure>
+        {% include "interfaz/parciales/visor_malla.html" with foto=imagen %}
+        <figcaption class="ct-caption mt-2">Vuelo actual · {{ imagen.fecha|date:"d b Y" }} · foto {{ imagen.numero }}</figcaption>
+      </figure>
+    </div>
+  </section>
+  {% endif %}
+  {% endif %}
+</main>
+{% endblock %}
+{% block scripts %}<script src="{% static 'interfaz/js/malla.js' %}"></script>{% endblock %}

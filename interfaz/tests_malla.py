@@ -1,0 +1,154 @@
+"""Pruebas de la pestaña Malla: estado del sector y acciones del operador."""
+
+from datetime import date
+
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+
+from . import revision_malla as rm
+from .models import DanoMalla, Imagen, SectorMalla, Vuelo
+from .tests import cargar_demo
+
+FECHA = date(2026, 11, 10)
+
+
+class BaseMalla(TestCase):
+    def setUp(self):
+        cargar_demo()
+        self.techo = SectorMalla.objects.get(codigo="TECHO-3")
+        self.vuelo = Vuelo.objects.create(fecha=FECHA, tipo=Vuelo.Tipo.EXTERIOR, estado=Vuelo.Estado.PROCESADO)
+        self.imagen = self.foto(1)
+
+    def foto(self, num, vuelo=None, sector=None):
+        return Imagen.objects.create(vuelo=vuelo or self.vuelo, sector=sector or self.techo, num_disparo=num,
+                                     banda=Imagen.Banda.RGB, ruta_original=f"x/{num}.jpg")
+
+    def dano(self, imagen=None, severidad="LEVE", origen="AUTOMATICO", estado="PENDIENTE"):
+        return DanoMalla.objects.create(imagen=imagen or self.imagen, region={"x": .1, "y": .1, "w": .2, "h": .2},
+                                        severidad=severidad, origen=origen, estado=estado)
+
+    def estado(self, codigo="TECHO-3"):
+        return next(s for s in rm.sectores(FECHA) if s["codigo"] == codigo)["estado"]
+
+
+class EstadoSectorTests(BaseMalla):
+    def test_sin_fotografias(self):
+        self.assertEqual(self.estado("TECHO-1")["clave"], "sin_fotos")
+
+    def test_por_revisar_mientras_falte_revisada_en(self):
+        self.assertEqual(self.estado()["clave"], "por_revisar")
+        otra = self.foto(2)
+        Imagen.objects.filter(pk=self.imagen.pk).update(revisada_en=timezone.now())
+        self.assertEqual(self.estado()["clave"], "por_revisar")
+        Imagen.objects.filter(pk=otra.pk).update(revisada_en=timezone.now())
+        self.assertEqual(self.estado()["clave"], "sin_danos")
+
+    def test_pendientes_y_descartadas_no_cuentan_como_dano(self):
+        self.dano(estado="PENDIENTE", severidad="GRAVE")
+        self.dano(estado="DESCARTADO", severidad="GRAVE")
+        self.assertEqual(self.estado()["clave"], "por_revisar")
+        Imagen.objects.filter(pk=self.imagen.pk).update(revisada_en=timezone.now())
+        self.assertEqual(self.estado()["clave"], "sin_danos")
+
+    def test_con_danos_toma_la_mayor_severidad_confirmada(self):
+        self.dano(severidad="LEVE", estado="CONFIRMADO")
+        estado = self.estado()
+        self.assertEqual((estado["clave"], estado["tono"]), ("leve", "warn"))
+        self.dano(severidad="MODERADA", origen="MANUAL", estado="CONFIRMADO")
+        self.assertEqual((self.estado()["clave"], self.estado()["tono"]), ("moderada", "warn"))
+        self.dano(severidad="GRAVE", estado="CONFIRMADO")
+        self.assertEqual((self.estado()["clave"], self.estado()["tono"]), ("grave", "danger"))
+
+    def test_solo_cuentan_vuelos_exteriores_procesados(self):
+        pendiente = Vuelo.objects.create(fecha=FECHA, tipo=Vuelo.Tipo.EXTERIOR)
+        self.dano(imagen=self.foto(1, vuelo=pendiente, sector=SectorMalla.objects.get(codigo="TECHO-1")),
+                  estado="CONFIRMADO")
+        self.assertEqual(self.estado("TECHO-1")["clave"], "sin_fotos")
+
+    def test_resumen_para_inicio(self):
+        self.dano(severidad="GRAVE", estado="CONFIRMADO")
+        resumen = rm.resumen()
+        self.assertEqual(resumen["fecha"], FECHA)
+        self.assertEqual(resumen["conteo"]["con_danos"], 1)
+        self.assertEqual(resumen["badge_nivel"], "danger")
+        self.assertContains(self.client.get(reverse("interfaz:inicio")), "1 con daños")
+
+
+class AccionesOperadorTests(BaseMalla):
+    def marcar(self, **cambios):
+        datos = {"imagen": self.imagen.pk, "x": "0.2", "y": "0.3", "w": "0.25", "h": "0.1",
+                 "severidad": "GRAVE", "nota": "corte junto a la costura", **cambios}
+        return self.client.post(reverse("interfaz:malla_marcar"), datos, follow=True)
+
+    def test_marcar_rotura_crea_manual_confirmada(self):
+        respuesta = self.marcar()
+        dano = DanoMalla.objects.get()
+        self.assertEqual((dano.origen, dano.estado, dano.severidad), ("MANUAL", "CONFIRMADO", "GRAVE"))
+        self.assertEqual(dano.region, {"x": 0.2, "y": 0.3, "w": 0.25, "h": 0.1})
+        self.assertEqual(dano.nota, "corte junto a la costura")
+        self.assertContains(respuesta, "Se guardó una rotura grave")
+        self.assertEqual(self.estado()["clave"], "grave")
+
+    def test_marcar_rotura_rechaza_datos_invalidos(self):
+        interior = Vuelo.objects.create(fecha=FECHA, tipo=Vuelo.Tipo.INTERIOR, estado=Vuelo.Estado.PROCESADO)
+        casos = {
+            "region fuera de la foto": {"x": "0.9", "w": "0.3"},
+            "coordenada negativa": {"x": "-0.1"},
+            "region sin tamaño": {"w": "0"},
+            "severidad invalida": {"severidad": "TOTAL"},
+            "sin severidad": {"severidad": ""},
+            "imagen de vuelo interior": {"imagen": Imagen.objects.create(
+                vuelo=interior, num_disparo=1, banda="RGB", ruta_original="i.jpg").pk},
+        }
+        for nombre, cambios in casos.items():
+            with self.subTest(nombre):
+                respuesta = self.marcar(**cambios)
+                self.assertFalse(DanoMalla.objects.exists())
+                self.assertContains(respuesta, "No se guardó la rotura")
+                self.assertContains(respuesta, "alert-danger")
+
+    def test_confirmar_y_descartar_automaticas_pendientes(self):
+        a, b = self.dano(severidad="MODERADA"), self.dano()
+        respuesta = self.client.post(reverse("interfaz:malla_confirmar", args=[a.pk]), follow=True)
+        self.assertContains(respuesta, "Se confirmó la detección automática")
+        self.client.post(reverse("interfaz:malla_descartar", args=[b.pk]))
+        a.refresh_from_db(), b.refresh_from_db()
+        self.assertEqual((a.estado, b.estado), ("CONFIRMADO", "DESCARTADO"))
+        self.assertEqual(self.estado()["clave"], "moderada")
+
+    def test_no_se_resuelven_las_ya_resueltas_ni_las_manuales(self):
+        descartada = self.dano(estado="DESCARTADO")
+        manual = self.dano(origen="MANUAL", estado="CONFIRMADO")
+        respuesta = self.client.post(reverse("interfaz:malla_confirmar", args=[descartada.pk]), follow=True)
+        self.assertContains(respuesta, "ya estaba descartado")
+        respuesta = self.client.post(reverse("interfaz:malla_descartar", args=[manual.pk]), follow=True)
+        self.assertContains(respuesta, "Solo las detecciones automáticas")
+        descartada.refresh_from_db(), manual.refresh_from_db()
+        self.assertEqual((descartada.estado, manual.estado), ("DESCARTADO", "CONFIRMADO"))
+        self.assertEqual(self.client.get(reverse("interfaz:malla_confirmar", args=[manual.pk])).status_code, 405)
+
+    def sin_danos(self, **datos):
+        datos = {"fecha": FECHA.isoformat(), "sector": "TECHO-3", **datos}
+        return self.client.post(reverse("interfaz:malla_sin_danos"), datos, follow=True)
+
+    def test_marcar_sector_sin_danos_guarda_revisada_en(self):
+        otra_fecha = Vuelo.objects.create(fecha=date(2026, 11, 1), tipo=Vuelo.Tipo.EXTERIOR,
+                                          estado=Vuelo.Estado.PROCESADO)
+        ajena = self.foto(1, vuelo=otra_fecha)
+        respuesta = self.sin_danos()
+        self.assertContains(respuesta, "Sector TECHO-3 marcado sin daños")
+        self.imagen.refresh_from_db(), ajena.refresh_from_db()
+        self.assertIsNotNone(self.imagen.revisada_en)
+        self.assertIsNone(ajena.revisada_en)
+        self.assertEqual(self.estado()["clave"], "sin_danos")
+
+    def test_marcar_sin_danos_se_rechaza_con_pendientes_o_confirmadas(self):
+        pendiente = self.dano()
+        self.assertContains(self.sin_danos(), "Primero confirma o descarta")
+        DanoMalla.objects.filter(pk=pendiente.pk).update(estado="CONFIRMADO")
+        self.assertContains(self.sin_danos(), "tiene roturas confirmadas")
+        self.assertContains(self.sin_danos(sector="TECHO-1"), "no tiene fotografías")
+        self.assertContains(self.sin_danos(fecha="2020-01-01"), "no existen")
+        self.imagen.refresh_from_db()
+        self.assertIsNone(self.imagen.revisada_en)

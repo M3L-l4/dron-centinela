@@ -107,15 +107,22 @@
       <section class="ct-card" style="flex:none">
         <div class="ct-card-head">
           <h2 class="ct-card-title">Malla antiáfido</h2>
-          {% if malla %}{% include "interfaz/parciales/badge.html" with nivel="neutral" texto="Por revisar" %}{% endif %}
+          {% if malla_revision %}{% include "interfaz/parciales/badge.html" with nivel=malla_revision.badge_nivel texto=malla_revision.badge_texto %}{% elif malla %}{% include "interfaz/parciales/badge.html" with nivel="neutral" texto="Por revisar" %}{% endif %}
         </div>
-        {% if malla %}
+        {% if malla_revision %}
+        <p>Vuelo exterior del {{ malla_revision.fecha|date:"d b Y" }}{% if malla_revision.demo %} <span class="ct-caption">(demostración)</span>{% endif %}</p>
+        <ul class="ct-malla-conteo ct-caption" id="malla-conteo">
+          <li>{{ malla_revision.conteo.por_revisar }} sector{{ malla_revision.conteo.por_revisar|pluralize:"es" }} por revisar</li>
+          <li>{{ malla_revision.conteo.sin_danos }} sin daños</li>
+          <li>{{ malla_revision.conteo.con_danos }} con daños</li>
+        </ul>
+        {% elif malla %}
         <p>Vuelo exterior del {{ malla.fecha|date:"d b Y" }}</p>
         <p class="ct-caption" style="margin-top:var(--space-1)">{{ malla.fotos }} fotografías del techo y los laterales esperan revisión.</p>
         {% else %}
         <p class="ct-caption">Todavía no hay vuelos exteriores registrados.</p>
         {% endif %}
-        <button type="button" class="btn btn-outline-primary ct-btn w-100 mt-3">Revisar malla</button>
+        <a class="btn btn-outline-primary ct-btn w-100 mt-3" href="{% url 'interfaz:malla' %}">Revisar malla</a>
       </section>
     </div>
   </div>

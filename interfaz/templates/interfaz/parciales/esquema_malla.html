@@ -1,0 +1,28 @@
+<svg class="ct-map ct-map--malla" id="esquema-malla" viewBox="{{ viewbox }}" aria-label="Esquema de la malla antiáfido por sector">
+  <defs>
+    <pattern id="ct-hatch-malla" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="hatch" width="2.500" height="7"/></pattern>
+    <symbol id="ic-sin" viewBox="0 0 24 24"><path d="M4 8.5h3l1.5-2h7L17 8.5h3v10H4z"/><circle cx="12" cy="13.5" r="3"/><path d="M3 3l18 18"/></symbol>
+    <symbol id="ic-revisar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+    <symbol id="ic-ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m8 12.2 2.8 2.8 5.2-5.6"/></symbol>
+    <symbol id="ic-warn" viewBox="0 0 24 24"><path d="M12 4 21 19.5H3z"/><path d="M12 10v4.5"/><path d="M12 17v.01"/></symbol>
+    <symbol id="ic-danger" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V13"/><path d="M12 16v.01"/></symbol>
+  </defs>
+  <rect class="wall" x="1.500" y="1.500" width="757" height="557" rx="6"/>
+  <rect class="door" x="0" y="262" width="9" height="36"/>
+  {% for s in sectores %}{% if s.forma %}{% with f=s.forma e=s.estado %}
+  <a class="sector sector--{{ e.clase }}" href="?fecha={{ fecha|date:'Y-m-d' }}&amp;sector={{ s.codigo }}" data-sector="{{ s.codigo }}" aria-label="{{ s.descripcion }} ({{ s.codigo }}) · {{ e.texto }}{% if s.pendientes %} · {{ s.pendientes }} detección{{ s.pendientes|pluralize:'es' }} por confirmar{% endif %}"{% if sector and sector.codigo == s.codigo %} aria-current="true"{% endif %}>
+    <rect class="sector-sel" x="{{ f.x }}" y="{{ f.y }}" width="{{ f.w }}" height="{{ f.h }}" rx="6"/>
+    <rect class="sector-fondo" x="{{ f.x }}" y="{{ f.y }}" width="{{ f.w }}" height="{{ f.h }}" rx="6"><title>{{ s.codigo }} · {{ e.texto }}</title></rect>
+    {% if e.clase == "danger" %}<rect class="row-hatch" x="{{ f.x }}" y="{{ f.y }}" width="{{ f.w }}" height="{{ f.h }}" rx="6"/>{% endif %}
+    <use class="sector-icono" href="#ic-{{ e.clase }}" x="{{ f.icono_x }}" y="{{ f.icono_y }}" width="24" height="24"/>
+    <text class="sector-codigo" x="{{ f.codigo_x }}" y="{{ f.codigo_y }}" text-anchor="{{ f.texto_anchor }}">{{ s.codigo }}</text>
+    {% if f.horizontal %}
+    <text class="sector-estado" x="{{ f.estado_x }}" y="{{ f.estado_y }}" text-anchor="start">{{ e.texto }}{% if s.pendientes %} · {{ s.pendientes }} por confirmar{% endif %}</text>
+    {% else %}
+    <text class="sector-estado" x="{{ f.estado_x }}" y="{{ f.estado_y }}" text-anchor="middle">{{ e.lineas.0 }}</text>
+    <text class="sector-estado" x="{{ f.estado_x }}" y="{{ f.estado2_y }}" text-anchor="middle">{{ e.lineas.1 }}</text>
+    {% if s.pendientes %}<text class="sector-pend" x="{{ f.estado_x }}" y="{{ f.estado2_y }}" dy="26" text-anchor="middle">{{ s.pendientes }} pendiente{{ s.pendientes|pluralize }}</text>{% endif %}
+    {% endif %}
+  </a>
+  {% endwith %}{% endif %}{% endfor %}
+</svg>
