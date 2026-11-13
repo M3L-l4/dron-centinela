@@ -7,9 +7,10 @@
     <div>
       <h1 class="ct-page-title">Zonas e hileras</h1>
       <p class="ct-page-sub">Casa sombra · {{ casa_sombra }}</p>
+      {% include "interfaz/parciales/etiqueta_demo.html" %}
     </div>
     <div class="ct-field">
-      <div class="ct-input" role="button" aria-label="Elegir vuelo"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17"/><path d="M8 3v4"/><path d="M16 3v4"/></svg><span>Vuelo del {{ vuelo|date:"d b Y" }}</span><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></div>
+      <div class="ct-input" role="button" aria-label="Elegir vuelo"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17"/><path d="M8 3v4"/><path d="M16 3v4"/></svg><span>{% if vuelo %}Vuelo del {{ vuelo|date:"d b Y" }}{% else %}Sin vuelos procesados{% endif %}</span><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></div>
     </div>
   </header>
 
@@ -47,7 +48,7 @@
       <p class="ct-card-foot">Toca una zona para ver su detalle. El borde azul marca la zona seleccionada.</p>
     </section>
     <aside class="ct-card ct-aside ct-aside--zona" id="panel-zona" aria-live="polite">
-      {% include "interfaz/parciales/panel_zona.html" %}
+      {% if zona %}{% include "interfaz/parciales/panel_zona.html" %}{% else %}<p class="ct-caption">No hay zonas en la base de datos. Ejecuta <code>python manage.py cargar_demo</code>.</p>{% endif %}
     </aside>
   </div>
 </main>

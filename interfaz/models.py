@@ -138,6 +138,8 @@ class Vuelo(models.Model):
     # Rutas de los archivos PPK y MRK de la misión. Se guardan sin procesarlos.
     archivos_posicionamiento = models.JSONField(default=list, blank=True)
     sintetico = models.BooleanField(default=False)
+    # Umbral ECC (config.toml, [alineacion] umbral_ecc) con que se procesó el vuelo interior.
+    umbral_ecc = models.FloatField(null=True, blank=True)
 
     class Meta:
         ordering = ["-fecha", "-cargado_en"]

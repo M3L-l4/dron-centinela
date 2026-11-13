@@ -6,9 +6,10 @@
     <div>
       <h1 class="ct-page-title">Resumen de análisis</h1>
       <p class="ct-page-sub">Casa sombra · {{ casa_sombra }}</p>
+      {% include "interfaz/parciales/etiqueta_demo.html" %}
     </div>
     <div class="ct-field">
-      <div class="ct-input" role="button" aria-label="Elegir vuelo"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17"/><path d="M8 3v4"/><path d="M16 3v4"/></svg><span>Vuelo del {{ vuelo|date:"d b Y" }}</span><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></div>
+      <div class="ct-input" role="button" aria-label="Elegir vuelo"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17"/><path d="M8 3v4"/><path d="M16 3v4"/></svg><span>{% if vuelo %}Vuelo del {{ vuelo|date:"d b Y" }}{% else %}Sin vuelos procesados{% endif %}</span><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></div>
     </div>
   </header>
 
@@ -18,14 +19,14 @@
       <div>
         <p class="ct-kpi-label">{% if datos_reales %}Disparos Analizados{% else %}Imágenes Cargadas{% endif %}</p>
         <p class="ct-kpi-value">{{ imagenes }}</p>
-        <p class="ct-kpi-note">Vuelo {{ tipo_vuelo }} del {{ vuelo|date:"d b Y" }}</p>
+        <p class="ct-kpi-note">{% if vuelo %}Vuelo {{ tipo_vuelo }} del {{ vuelo|date:"d b Y" }}{% else %}Sin vuelos procesados{% endif %}</p>
       </div>
     </div></div>
     <div class="col d-flex"><div class="ct-card ct-kpi w-100">
       <span class="ct-kpi-icon"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></span>
       <div>
         <p class="ct-kpi-label">Zonas Evaluadas</p>
-        <p class="ct-kpi-value">{{ n_zonas }}</p>
+        <p class="ct-kpi-value">{{ zonas_evaluadas }}</p>
         <p class="ct-kpi-note">de {{ n_zonas }} zonas · {{ total_hileras }} hileras</p>
       </div>
     </div></div>
@@ -97,11 +98,11 @@
               <p class="ct-list-title">Zona {{ z.codigo }}</p>
               <p class="ct-list-sub">{{ z.metricas.imagenes }} {% if datos_reales %}disparos{% else %}imágenes{% endif %} · {{ z.ultima_captura|date:"d b" }}</p>
             </div>
-            {% include "interfaz/parciales/badge.html" with nivel="ok" texto="Completado" %}
+            {% include "interfaz/parciales/badge.html" with nivel=z.estado.tono texto=z.estado.texto %}
           </li>
           {% endfor %}
         </ul>
-        <p class="ct-card-foot">Mostrando {{ ultimos_analisis|length }} de {{ n_zonas }} zonas del vuelo del {{ vuelo|date:"d b" }}.</p>
+        <p class="ct-card-foot">{% if vuelo %}Mostrando {{ ultimos_analisis|length }} de {{ n_zonas }} zonas del vuelo del {{ vuelo|date:"d b" }}.{% else %}Todavía no hay análisis.{% endif %}</p>
       </section>
       <section class="ct-card" style="flex:none">
         <div class="ct-card-head">

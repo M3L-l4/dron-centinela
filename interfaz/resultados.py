@@ -7,10 +7,14 @@ siguen usando datos_demo.py.
 Niveles: VERDE -> "ok", AMARILLO -> "warn", ROJO -> "danger"; sin clasificar -> "sin".
 """
 
+import re
 import statistics
+from collections import defaultdict
 
 from django.conf import settings
-from django.db.models import Count
+from django.db.models import Count, Q
+
+from procesamiento.texto import decimal
 
 from .models import Hilera, Imagen, ResultadoHilera, Vuelo, Zona
 
@@ -82,6 +86,71 @@ def _resumen(resultado):
     return " · ".join(partes) or "Sin reglas activadas"
 
 
+# Motivos de exclusión que escribe procesamiento.alineacion.registrar, uno por banda y disparo.
+# Los vuelos procesados antes de usar procesamiento.texto escribieron el decimal con punto.
+_ECC_BAJO = re.compile(r"(?P<banda>\w+): alineación no confiable \(ECC -?[\d.,]+ < (?P<umbral>[\d.,]+)\)")
+_ECC_NO_CONVERGIO = re.compile(r"(?P<banda>\w+): la alineación ECC no convergió")
+_ORDEN_BANDAS = ("G", "R", "RE", "NIR", "RGB")
+
+
+def _enumerar(elementos):
+    """["RE", "NIR"] -> "RE y NIR"; ["G", "RE", "NIR"] -> "G, RE y NIR"."""
+    return elementos[0] if len(elementos) == 1 else f"{', '.join(elementos[:-1])} y {elementos[-1]}"
+
+
+def _por_banda(disparos_por_banda):
+    """{banda: {disparos}} -> [(n, [bandas])], agrupando las bandas con el mismo número de disparos."""
+    grupos = defaultdict(list)
+    orden = {b: i for i, b in enumerate(_ORDEN_BANDAS)}
+    for banda in sorted(disparos_por_banda, key=lambda b: (orden.get(b, len(orden)), b)):
+        grupos[len(disparos_por_banda[banda])].append(banda)
+    return sorted(grupos.items(), key=lambda g: -g[0])
+
+
+def motivo_sin_clasificar(resultado):
+    """Motivo legible de una hilera sin clasificar, con la ECC agrupada por banda.
+
+    Ej.: "No se clasificó: la alineación de RE y NIR quedó bajo el umbral (0,70) en 3 de 3 disparos."
+    Si la hilera no se invalidó por sus disparos (p. ej. referencia insuficiente), devuelve el resumen.
+    """
+    motivo = resultado.motivo
+    excluidos = motivo.get("disparos_excluidos") or []
+    if motivo.get("valida") or not excluidos:
+        return motivo.get("resumen", "Sin clasificar")
+    total = len(excluidos) + (resultado.n_disparos or 0)
+    unidad = "disparo" if total == 1 else "disparos"
+    bajo, no_convergio, otros = defaultdict(set), defaultdict(set), defaultdict(set)
+    umbral_texto = None
+    for excluido in excluidos:
+        texto, disparo = excluido.get("motivo") or "sin datos", excluido.get("disparo")
+        ecc = list(_ECC_BAJO.finditer(texto))
+        sin_convergencia = list(_ECC_NO_CONVERGIO.finditer(texto))
+        for m in ecc:
+            bajo[m["banda"]].add(disparo)
+            umbral_texto = umbral_texto or decimal(float(m["umbral"].replace(",", ".")))
+        for m in sin_convergencia:
+            no_convergio[m["banda"]].add(disparo)
+        if not ecc and not sin_convergencia:
+            otros[texto.removeprefix("no confiable · ")].add(disparo)
+    # El umbral guardado en el Vuelo manda; los vuelos anteriores a ese campo usan el del texto.
+    umbral = getattr(resultado.vuelo, "umbral_ecc", None)
+    if umbral is not None:
+        umbral_texto = decimal(umbral)
+
+    partes = []
+    for i, (n, bandas) in enumerate(_por_banda(bajo)):
+        if i == 0:
+            partes.append(f"la alineación de {_enumerar(bandas)} quedó bajo el umbral ({umbral_texto}) "
+                          f"en {n} de {total} {unidad}")
+        else:
+            partes[-1] += f", y la de {_enumerar(bandas)} en {n} de {total} {unidad}"
+    for n, bandas in _por_banda(no_convergio):
+        partes.append(f"la alineación de {_enumerar(bandas)} no convergió en {n} de {total} {unidad}")
+    for texto, disparos in sorted(otros.items(), key=lambda o: (-len(o[1]), o[0])):
+        partes.append(f"{texto} en {len(disparos)} de {total} {unidad}")
+    return "No se clasificó: " + "; ".join(partes) + "."
+
+
 def _tendencia(resultado, previos):
     previo = previos.get(resultado.hilera_id)
     if previo is None:
@@ -98,10 +167,31 @@ def _tendencia(resultado, previos):
 
 
 def _disparos_por_zona(fecha):
+    """Disparos confiables por zona. Cada disparo guarda sus métricas en una sola fila (RGB, o R sin RGB)."""
     filas = (Imagen.objects.filter(vuelo__fecha=fecha, vuelo__tipo=Vuelo.Tipo.INTERIOR,
-                                   vuelo__estado=Vuelo.Estado.PROCESADO, banda=Imagen.Banda.R)
+                                   vuelo__estado=Vuelo.Estado.PROCESADO, metricas__confiable=True)
              .values("zona__nombre").annotate(n=Count("id")))
     return {f["zona__nombre"]: f["n"] for f in filas}
+
+
+# Estado del último vuelo de una zona en "Últimos análisis": (texto, tono del badge).
+ESTADO_ANALISIS = {
+    Vuelo.Estado.PENDIENTE: ("En proceso", "neutral"), Vuelo.Estado.PROCESANDO: ("En proceso", "neutral"),
+    Vuelo.Estado.PROCESADO: ("Analizado", "ok"), Vuelo.Estado.ERROR: ("Error", "danger"),
+}
+
+
+def _estado_zona(zona, fecha, clasificadas):
+    """Estado del vuelo interior más reciente de la zona en la fecha, o None si no hay."""
+    vuelo = (Vuelo.objects.filter(tipo=Vuelo.Tipo.INTERIOR, fecha=fecha)
+             .filter(Q(carga__zona=zona) | Q(imagenes__zona=zona)).distinct()
+             .order_by("-cargado_en", "-pk").first())
+    if vuelo is None:
+        return None
+    texto, tono = ESTADO_ANALISIS[vuelo.estado]
+    if vuelo.estado == Vuelo.Estado.PROCESADO and not clasificadas:
+        texto, tono = "Analizado, sin clasificar", "warn"
+    return {"texto": texto, "tono": tono}
 
 
 def jornada():
@@ -112,8 +202,31 @@ def jornada():
     fecha = fechas[0]
     actuales = resultados_de(fecha)
     previos = {r.hilera_id: r for r in resultados_de(fechas[1])} if len(fechas) > 1 else {}
-    disparos = _disparos_por_zona(fecha)
+    zonas = _zonas(fecha, actuales, previos)
+    return {
+        "fecha": fecha,
+        "anterior": fechas[1] if len(fechas) > 1 else None,
+        "zonas": zonas,
+        "comparacion": _comparacion(actuales, previos, fechas),
+        "ultimos": [z["codigo"] for z in zonas if z["niveles"]][:5],
+        "malla": _malla(),
+        "historial": _historial(fechas),
+        "detalle": _detalle(fechas),
+        "detalle_total": ResultadoHilera.objects.filter(vuelo__in=_procesados()).count(),
+    }
 
+
+def vacia():
+    """Jornada sin resultados: la usan las pantallas con USAR_DATOS_DEMO = False y ningún vuelo procesado."""
+    return {
+        "fecha": None, "anterior": None, "zonas": _zonas(None, [], {}),
+        "comparacion": "Todavía no hay vuelos interiores procesados.", "ultimos": [], "malla": _malla(),
+        "historial": [], "detalle": [], "detalle_total": 0,
+    }
+
+
+def _zonas(fecha, actuales, previos):
+    disparos = _disparos_por_zona(fecha) if fecha else {}
     zonas = []
     for zona in Zona.objects.all():
         propios = sorted((r for r in actuales if r.hilera.zona_id == zona.pk), key=lambda r: r.hilera.numero)
@@ -136,11 +249,13 @@ def jornada():
             estres = "Sin clasificar"
         else:
             estres = "Bajo"
+        clasificadas = any(nivel(r) != "sin" for r in propios)
         entrada = {
             "codigo": zona.nombre,
             "real": True,
             "alertas": alertas,
             "niveles": {r.hilera.numero: nivel(r) for r in propios},
+            "estado": _estado_zona(zona, fecha, clasificadas) if fecha else None,
             "metricas": {
                 "dano_foliar": round(statistics.mean(danos)) if danos else None,
                 "estres": estres,
@@ -153,7 +268,7 @@ def jornada():
             entrada["foto"] = _foto(peor)
             entrada["detalle"] = {
                 "hilera": peor.hilera.numero,
-                "motivo": _resumen(peor) if peor.nivel else peor.motivo.get("resumen", "Sin clasificar"),
+                "motivo": _resumen(peor) if peor.nivel else motivo_sin_clasificar(peor),
                 "calibracion": peor.get_calibracion_display().lower(),
                 "causa": CAUSA.get(peor.tipo_alerta, "Sin clasificar"),
                 "advertencias": peor.motivo.get("advertencias", []),
@@ -161,18 +276,7 @@ def jornada():
         else:
             entrada["foto"] = {"viewbox": f"0 0 {ANCHO_FOTO} {ALTO_FOTO}", "detecciones": []}
         zonas.append(entrada)
-
-    return {
-        "fecha": fecha,
-        "anterior": fechas[1] if len(fechas) > 1 else None,
-        "zonas": zonas,
-        "comparacion": _comparacion(actuales, previos, fechas),
-        "ultimos": [z["codigo"] for z in zonas if z["niveles"]][:5],
-        "malla": _malla(),
-        "historial": _historial(fechas),
-        "detalle": _detalle(fechas),
-        "detalle_total": ResultadoHilera.objects.filter(vuelo__in=_procesados()).count(),
-    }
+    return zonas
 
 
 def _comparacion(actuales, previos, fechas):
@@ -204,9 +308,12 @@ def _malla():
 
 
 def _historial(fechas):
+    """Una barra por jornada. Una jornada sin ninguna hilera clasificada no tiene dato: no se dibuja como 0/0."""
     historial = []
     for fecha in sorted(fechas)[-10:]:
         resultados = resultados_de(fecha)
+        if not any(nivel(r) != "sin" for r in resultados):
+            continue
         historial.append({
             "fecha": fecha,
             "observacion": sum(nivel(r) == "warn" for r in resultados),

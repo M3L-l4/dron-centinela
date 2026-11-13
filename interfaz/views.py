@@ -17,7 +17,8 @@ from .models import Carga, Vuelo, Zona
 from .servicios.registro import registrar_vuelo
 
 # Las pantallas leen los ResultadoHilera de la última jornada procesada (resultados.py).
-# Mientras no haya ninguna, siguen mostrando los datos de ejemplo de datos_demo.py.
+# Mientras no haya ninguna, muestran los datos de ejemplo de datos_demo.py si
+# settings.USAR_DATOS_DEMO es True; si es False, quedan vacías (solo datos reales).
 
 GRAVEDAD = resultados.GRAVEDAD  # "sin" (sin clasificar) < "ok" < "warn" < "danger"
 TONO_CARGA = {"analizado": "ok", "revisado": "ok", "por_revisar": "neutral", "por_analizar": "neutral"}
@@ -27,20 +28,24 @@ ESTADO_VUELO = {
     Vuelo.Estado.PROCESADO: ("Analizado", "ok"), Vuelo.Estado.ERROR: ("Error", "danger"),
 }
 HILERAS_POR_ZONA = 6
+SIN_ESTADO = {"texto": "Sin vuelo", "tono": "neutral"}
 
 
 def _datos():
-    """Datos de las pantallas: la última jornada procesada o, si no hay, los de ejemplo."""
+    """Datos de las pantallas: la última jornada procesada; si no hay, los de ejemplo
+    (USAR_DATOS_DEMO) o una jornada vacía."""
     real = resultados.jornada()
-    if real is None:
+    if real is None and settings.USAR_DATOS_DEMO:
         return {
-            "real": False, "zonas": demo.ZONAS, "vuelo": demo.VUELO_ACTUAL, "tipo_vuelo": demo.TIPO_VUELO_ACTUAL,
+            "real": False, "demo": True, "zonas": demo.ZONAS, "vuelo": demo.VUELO_ACTUAL,
+            "tipo_vuelo": demo.TIPO_VUELO_ACTUAL,
             "comparacion": demo.COMPARACION_VUELO_ANTERIOR, "ultimos": demo.ULTIMOS_ANALISIS, "malla": demo.MALLA,
             "historial": demo.HISTORIAL_ANOMALIAS, "detalle": demo.DETALLE_HILERAS,
             "detalle_total": demo.DETALLE_HILERAS_TOTAL,
         }
+    real = real or resultados.vacia()
     return {
-        "real": True, "zonas": real["zonas"], "vuelo": real["fecha"], "tipo_vuelo": "interior",
+        "real": True, "demo": False, "zonas": real["zonas"], "vuelo": real["fecha"], "tipo_vuelo": "interior",
         "comparacion": real["comparacion"], "ultimos": real["ultimos"], "malla": real["malla"],
         "historial": real["historial"], "detalle": real["detalle"], "detalle_total": real["detalle_total"],
     }
@@ -186,33 +191,44 @@ def inicio(request):
     total_hileras = len(por_hilera)
     conteo = {nivel: list(por_hilera.values()).count(nivel) for nivel in GRAVEDAD}
     zonas = {z["codigo"]: _zona(z["codigo"], datos) for z in datos["zonas"]}
+    ultimos = []
+    for codigo in datos["ultimos"]:
+        zona = zonas[codigo]
+        # Estado del vuelo real de la zona; los datos de ejemplo traen el suyo en datos_demo.py.
+        estado = zona.get("estado") or (demo.ESTADO_ULTIMOS_ANALISIS if datos["demo"] else SIN_ESTADO)
+        ultimos.append({**zona, "estado": estado})
     return render(request, "interfaz/inicio.html", {
         "seccion": "inicio",
         "datos_reales": datos["real"],
+        "datos_demo": datos["demo"],
         "casa_sombra": demo.CASA_SOMBRA,
         "vuelo": datos["vuelo"],
         "tipo_vuelo": datos["tipo_vuelo"],
+        # Con datos reales, solo los disparos confiables (resultados._disparos_por_zona).
         "imagenes": sum(z["metricas"]["imagenes"] for z in datos["zonas"]),
         "n_zonas": len(datos["zonas"]),
+        # Evaluada = al menos una hilera clasificada (no "sin").
+        "zonas_evaluadas": sum(any(h["nivel"] != "sin" for h in _hileras(z)) for z in datos["zonas"]),
         "total_hileras": total_hileras,
         "conteo": conteo,
         "alertas": alertas,
         "comparacion": datos["comparacion"],
-        "ultimos_analisis": [zonas[c] for c in datos["ultimos"]],
+        "ultimos_analisis": ultimos,
         "malla": datos["malla"],
     })
 
 
 def zonas(request):
     datos = _datos()
-    zona = _zona(request.GET.get("zona", ""), datos) or _zona(demo.ZONA_INICIAL, datos)
-    contexto = {"seccion": "zonas", "zona": zona}
+    zona = (_zona(request.GET.get("zona", ""), datos) or _zona(demo.ZONA_INICIAL, datos)
+            or (_zona(datos["zonas"][0]["codigo"], datos) if datos["zonas"] else None))
+    contexto = {"seccion": "zonas", "zona": zona, "datos_demo": datos["demo"]}
     if request.GET.get("parcial"):
         return render(request, "interfaz/parciales/panel_zona.html", contexto)
     contexto.update({
         "casa_sombra": demo.CASA_SOMBRA,
         "vuelo": datos["vuelo"],
-        "mapa": _mapa(zona["codigo"], datos),
+        "mapa": _mapa(zona["codigo"] if zona else None, datos),
     })
     return render(request, "interfaz/zonas.html", contexto)
 
@@ -306,21 +322,28 @@ def cargas(request):
         form = CargaForm()
 
     filas = [_fila_carga(c) for c in Carga.objects.select_related("zona", "hilera", "sector", "vuelo").prefetch_related("vuelo__resultados")]
+    total_cargas = len(filas)
+    cargas_demo = demo.CARGAS_DEMO if settings.USAR_DATOS_DEMO else []
     filas += [
         {
             **c,
             "tipo": Carga.Tipo(c["tipo"]).label,
             "tono": TONO_CARGA[c["estado"]],
             "estado": Carga.Estado(c["estado"]).label,
+            "demo": True,
         }
-        for c in demo.CARGAS_DEMO
+        for c in cargas_demo
     ]
+    if cargas_demo:
+        total_cargas += demo.CARGAS_DEMO_TOTAL
     return render(request, "interfaz/cargas.html", {
         "seccion": "cargas",
         "form": form,
         "hay_zonas": Zona.objects.exists(),
         "filas": filas[:8],
-        "total_cargas": demo.CARGAS_DEMO_TOTAL + len(filas) - len(demo.CARGAS_DEMO),
+        "total_cargas": total_cargas,
+        # La etiqueta "Datos de ejemplo" aparece solo si alguna fila de ejemplo queda a la vista.
+        "datos_demo": any(f.get("demo") for f in filas[:8]),
     })
 
 
@@ -339,9 +362,10 @@ def reportes(request):
     detalle, historial = datos["detalle"], datos["historial"]
     return render(request, "interfaz/reportes.html", {
         "seccion": "reportes",
+        "datos_demo": datos["demo"],
         "grafico": _grafico_historial(historial),
-        "desde": historial[0]["fecha"],
-        "hasta": historial[-1]["fecha"],
+        "desde": historial[0]["fecha"] if historial else None,
+        "hasta": historial[-1]["fecha"] if historial else None,
         "detalle": detalle,
         "detalle_desde": min((d["fecha"] for d in detalle), default=None),
         "detalle_hasta": max((d["fecha"] for d in detalle), default=None),

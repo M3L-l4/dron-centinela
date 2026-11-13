@@ -6,7 +6,7 @@
 <p class="ct-muted mb-3">Hileras {{ zona.primera }} a {{ zona.ultima }} · {{ zona.tramo }}</p>
 {% include "interfaz/parciales/foto.html" with foto=zona.foto clase="ct-photo--panel" etiquetas=True leyenda=True %}
 <dl class="mt-3">
-  <div class="ct-dl-row"><dt>Última captura</dt><dd>{{ zona.ultima_captura|date:"d/M" }}</dd></div>
+  <div class="ct-dl-row"><dt>Última captura</dt><dd>{{ zona.ultima_captura|date:"d/M"|default:"—" }}</dd></div>
   <div class="ct-dl-row"><dt>Nivel de daño foliar</dt><dd>{% if zona.metricas.dano_foliar is not None %}{{ zona.metricas.dano_foliar }}%{% else %}—{% endif %}</dd></div>
   <div class="ct-dl-row"><dt>Estrés</dt><dd>{{ zona.metricas.estres }}</dd></div>
   <div class="ct-dl-row"><dt>NDVI {% if zona.real %}mediano{% else %}promedio{% endif %}</dt><dd>{% if zona.metricas.ndvi is not None %}{{ zona.metricas.ndvi|floatformat:2 }}{% else %}—{% endif %}</dd></div>

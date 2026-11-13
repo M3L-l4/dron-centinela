@@ -56,6 +56,27 @@ Los umbrales son provisionales o heurísticos y los hallazgos son posibles causa
 diagnósticos. Detalles, supuestos y referencias en `docs/modelo_de_analisis.md`; las etiquetas XMP
 que trae el dron, en `docs/metadatos_dron.md`.
 
+## Datos de ejemplo
+
+La configuración `USAR_DATOS_DEMO` (en `config/settings.py`) se controla con la variable de
+entorno `CENTINELA_DEMO` y por defecto vale `True`:
+
+- `True`: mientras no haya vuelos interiores procesados, Inicio, Zonas y Reportes muestran los datos
+  de ejemplo de `interfaz/datos_demo.py`, y la tabla de Cargas agrega las filas de `CARGAS_DEMO`.
+  Cuando hay vuelos procesados, Inicio, Zonas y Reportes muestran los resultados reales.
+- `False`: solo datos reales. Sin vuelos procesados, las pantallas quedan vacías.
+
+Mientras haya datos de ejemplo a la vista, la pantalla muestra la etiqueta "Datos de ejemplo".
+Para desactivarlos en PowerShell, antes de `runserver`:
+
+```
+$env:CENTINELA_DEMO = "False"
+python manage.py runserver
+```
+
+`False`, `0`, `no` y `off` (sin distinguir mayúsculas) desactivan los datos de ejemplo; cualquier
+otro valor, o no definir la variable, los deja activos.
+
 ## Notas
 
 - La carpeta `.venv` y la base de datos `db.sqlite3` no se suben al repositorio.

@@ -143,8 +143,11 @@ def procesar(vuelo, config, umbrales):
 
     hilera = vuelo.carga.hilera if vuelo.carga_id else None
     calibracion = tipo_calibracion(config["calibracion"])
+    umbral_ecc = config["alineacion"].get("umbral_ecc")
     with transaction.atomic():
         _guardar_miniaturas(miniaturas)
+        Vuelo.objects.filter(pk=vuelo.pk).update(umbral_ecc=float(umbral_ecc) if umbral_ecc is not None else None)
+        vuelo.umbral_ecc = umbral_ecc
         for num, grupo in completos.items():
             resultado = analisis[num]
             for banda, imagen in grupo.items():

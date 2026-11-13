@@ -1,0 +1,220 @@
+"""Pruebas de los ajustes de la interfaz: motivo ECC agrupado, métricas de Inicio y Reportes,
+umbral ECC guardado en el Vuelo y USAR_DATOS_DEMO."""
+
+import importlib
+import os
+from datetime import date
+from types import SimpleNamespace
+from unittest import mock
+
+from django.test import TestCase, override_settings
+from django.urls import reverse
+
+from procesamiento.config import cargar_config
+
+from .models import Carga, Hilera, Imagen, ResultadoHilera, Vuelo, Zona
+from .resultados import motivo_sin_clasificar
+from .servicios.procesador import procesar_pendientes
+from . import tests_vuelos
+from .tests import cargar_demo
+
+ECC_RE = "RE: alineación no confiable (ECC 0,{:03d} < 0,70)"
+ECC_NIR = "NIR: alineación no confiable (ECC 0,{:03d} < 0,70)"
+
+
+def excluido(disparo, *bandas):
+    return {"disparo": disparo, "motivo": "no confiable · " + "; ".join(bandas)}
+
+
+def resultado_falso(excluidos, n_disparos=0, umbral=0.70):
+    return SimpleNamespace(
+        motivo={"valida": False, "resumen": "datos insuficientes: ...", "disparos_excluidos": excluidos},
+        n_disparos=n_disparos, vuelo=SimpleNamespace(umbral_ecc=umbral),
+    )
+
+
+class MotivoAgrupadoTests(TestCase):
+    """Punto 1: el motivo ECC se agrupa por banda en vez de repetirse por disparo."""
+
+    def test_agrupa_bandas_con_el_mismo_numero_de_disparos(self):
+        r = resultado_falso([excluido(n, ECC_RE.format(400 + n), ECC_NIR.format(500 + n)) for n in (1, 2, 3)])
+        self.assertEqual(motivo_sin_clasificar(r),
+                         "No se clasificó: la alineación de RE y NIR quedó bajo el umbral (0,70) en 3 de 3 disparos.")
+
+    def test_bandas_con_distinto_numero_de_disparos(self):
+        r = resultado_falso([excluido(1, ECC_RE.format(400), ECC_NIR.format(500)), excluido(2, ECC_RE.format(410))],
+                            n_disparos=1)
+        self.assertEqual(motivo_sin_clasificar(r),
+                         "No se clasificó: la alineación de RE quedó bajo el umbral (0,70) en 2 de 3 disparos, "
+                         "y la de NIR en 1 de 3 disparos.")
+
+    def test_umbral_del_vuelo_y_de_vuelos_antiguos(self):
+        r = resultado_falso([excluido(1, "RE: alineación no confiable (ECC 0,500 < 0,65)")], umbral=0.65)
+        self.assertIn("bajo el umbral (0,65) en 1 de 1 disparo.", motivo_sin_clasificar(r))
+        # Vuelo procesado antes de guardar el umbral: se usa el del texto.
+        r = resultado_falso([excluido(1, "RE: alineación no confiable (ECC 0,500 < 0,70)")], umbral=None)
+        self.assertIn("bajo el umbral (0,70)", motivo_sin_clasificar(r))
+        # Vuelos aún más antiguos escribieron el decimal con punto.
+        r = resultado_falso([excluido(n, "RE: alineación no confiable (ECC 0.47 < 0.7)",
+                                      "NIR: alineación no confiable (ECC 0.35 < 0.7)") for n in (1, 2)],
+                            umbral=None)
+        self.assertEqual(motivo_sin_clasificar(r),
+                         "No se clasificó: la alineación de RE y NIR quedó bajo el umbral (0,70) en 2 de 2 disparos.")
+
+    def test_otros_motivos_y_referencia_insuficiente(self):
+        r = resultado_falso([{"disparo": 1, "motivo": "disparo incompleto: falta NIR"},
+                             excluido(2, "RE: la alineación ECC no convergió")])
+        self.assertEqual(motivo_sin_clasificar(r), "No se clasificó: la alineación de RE no convergió en 1 de 2 "
+                                                   "disparos; disparo incompleto: falta NIR en 1 de 2 disparos.")
+        valida = SimpleNamespace(motivo={"valida": True, "resumen": "referencia insuficiente (4 hileras válidas)"},
+                                 n_disparos=1, vuelo=None)
+        self.assertEqual(motivo_sin_clasificar(valida), "referencia insuficiente (4 hileras válidas)")
+
+
+class JornadaFicticia(TestCase):
+    """Jornada armada directamente en la base de datos, sin procesar imágenes."""
+
+    def setUp(self):
+        cargar_demo()
+
+    def vuelo(self, zona, fecha=date(2026, 10, 12), estado=Vuelo.Estado.PROCESADO):
+        zona = Zona.objects.get(nombre=zona)
+        carga = Carga.objects.create(fecha_vuelo=fecha, tipo="interior", n_imagenes=1, carpeta="x", zona=zona)
+        return Vuelo.objects.create(carga=carga, fecha=fecha, tipo=Vuelo.Tipo.INTERIOR, estado=estado,
+                                    umbral_ecc=0.70)
+
+    def resultado(self, vuelo, numero, nivel, motivo=None, n_disparos=1):
+        hilera = Hilera.objects.get(zona=vuelo.carga.zona, numero=numero)
+        return ResultadoHilera.objects.create(vuelo=vuelo, hilera=hilera, nivel=nivel, n_disparos=n_disparos,
+                                              ndvi=0.7 if nivel else None, ndre=0.3 if nivel else None,
+                                              motivo=motivo or {"valida": True})
+
+    def disparo(self, vuelo, num, confiable):
+        return Imagen.objects.create(vuelo=vuelo, zona=vuelo.carga.zona, num_disparo=num, banda="RGB",
+                                     ruta_original=f"{num}.JPG", metricas={"confiable": confiable})
+
+
+class FichaZonaTests(JornadaFicticia):
+    def test_motivo_de_la_ficha_no_se_repite_por_disparo(self):
+        vuelo = self.vuelo("A-1")
+        excluidos = [excluido(n, ECC_RE.format(400 + n), ECC_NIR.format(500 + n)) for n in (1, 2, 3)]
+        self.resultado(vuelo, 1, None, {"valida": False, "resumen": "datos insuficientes: " + " | ".join(
+            e["motivo"] for e in excluidos), "disparos_excluidos": excluidos}, n_disparos=0)
+        panel = self.client.get(reverse("interfaz:zonas"), {"zona": "A-1", "parcial": "1"})
+        self.assertContains(panel, "No se clasificó: la alineación de RE y NIR quedó bajo el umbral (0,70) "
+                                   "en 3 de 3 disparos.")
+        self.assertNotContains(panel, "alineación no confiable (ECC")
+
+
+class InicioReportesTests(JornadaFicticia):
+    """Punto 2: zonas evaluadas, disparos confiables, estado real de Últimos análisis y barras 0/0."""
+
+    def setUp(self):
+        super().setUp()
+        self.clasificado = self.vuelo("A-1")
+        self.resultado(self.clasificado, 1, "VERDE")
+        self.disparo(self.clasificado, 1, True)
+        self.disparo(self.clasificado, 2, False)
+        self.sin_clasificar = self.vuelo("A-2")
+        self.resultado(self.sin_clasificar, 7, None, {"valida": False, "resumen": "datos insuficientes"})
+        self.disparo(self.sin_clasificar, 1, False)
+
+    def test_zonas_evaluadas_solo_con_hileras_clasificadas(self):
+        inicio = self.client.get(reverse("interfaz:inicio"))
+        self.assertEqual(inicio.context["zonas_evaluadas"], 1)
+        self.assertEqual(inicio.context["n_zonas"], 8)
+
+    def test_disparos_analizados_solo_confiables(self):
+        inicio = self.client.get(reverse("interfaz:inicio"))
+        self.assertEqual(inicio.context["imagenes"], 1)
+        panel = self.client.get(reverse("interfaz:zonas"), {"zona": "A-2", "parcial": "1"})
+        self.assertContains(panel, "<dt>Disparos analizados</dt><dd>0</dd>", html=False)
+
+    def test_estado_de_ultimos_analisis_sale_del_vuelo(self):
+        inicio = self.client.get(reverse("interfaz:inicio"))
+        estados = {z["codigo"]: z["estado"]["texto"] for z in inicio.context["ultimos_analisis"]}
+        self.assertEqual(estados, {"A-1": "Analizado", "A-2": "Analizado, sin clasificar"})
+        self.assertNotContains(inicio, "Completado")
+        # Un vuelo nuevo de la zona, aún sin procesar, cambia el estado.
+        self.vuelo("A-1", estado=Vuelo.Estado.PENDIENTE)
+        inicio = self.client.get(reverse("interfaz:inicio"))
+        estados = {z["codigo"]: z["estado"]["texto"] for z in inicio.context["ultimos_analisis"]}
+        self.assertEqual(estados["A-1"], "En proceso")
+
+    def test_reportes_no_muestra_barra_0_0_de_jornada_sin_clasificar(self):
+        anterior = self.vuelo("A-3", fecha=date(2026, 10, 5))
+        self.resultado(anterior, 13, None, {"valida": False, "resumen": "datos insuficientes"})
+        grafico = self.client.get(reverse("interfaz:reportes")).context["grafico"]
+        self.assertEqual(grafico["etiquetas"], ["12 oct"])
+        self.assertEqual((grafico["observacion"], grafico["accion"]), ([0], [0]))
+
+    def test_reportes_sin_jornadas_clasificadas(self):
+        ResultadoHilera.objects.filter(nivel__isnull=False).update(nivel=None)
+        reportes = self.client.get(reverse("interfaz:reportes"))
+        self.assertEqual(reportes.context["grafico"]["etiquetas"], [])
+        self.assertContains(reportes, 'id="historial-vacio"')
+        self.assertNotContains(reportes, '<canvas id="grafico-historial"')
+
+
+class UmbralEccTests(tests_vuelos.MediaTemporal):
+    """Punto 3: cada Vuelo guarda el umbral ECC con que se procesó."""
+
+    def test_vuelo_guarda_el_umbral_ecc(self):
+        vuelos = tests_vuelos.generar(date(2026, 9, 10), semilla=1, disparos=1,
+                                      carpeta=tests_vuelos.Path(self.media) / "sint")
+        self.procesar()
+        umbral = cargar_config()["alineacion"]["umbral_ecc"]
+        self.assertEqual(set(Vuelo.objects.values_list("umbral_ecc", flat=True)), {umbral})
+        Vuelo.objects.filter(pk=vuelos[0].pk).update(estado="PENDIENTE")
+        procesar_pendientes(config=cargar_config(alineacion={"umbral_ecc": 0.65}))
+        self.assertEqual(Vuelo.objects.get(pk=vuelos[0].pk).umbral_ecc, 0.65)
+
+
+class DatosDemoTests(TestCase):
+    """Punto 4: USAR_DATOS_DEMO (CENTINELA_DEMO)."""
+
+    def setUp(self):
+        cargar_demo()
+
+    def test_por_defecto_muestra_datos_de_ejemplo_con_etiqueta(self):
+        for nombre in ("inicio", "zonas", "cargas", "reportes"):
+            with self.subTest(nombre):
+                self.assertContains(self.client.get(reverse(f"interfaz:{nombre}")), "Datos de ejemplo")
+        cargas = self.client.get(reverse("interfaz:cargas"))
+        self.assertEqual(len(cargas.context["filas"]), 5)
+        self.assertEqual(self.client.get(reverse("interfaz:inicio")).context["zonas_evaluadas"], 8)
+
+    @override_settings(USAR_DATOS_DEMO=False)
+    def test_desactivado_muestra_solo_datos_reales(self):
+        for nombre in ("inicio", "zonas", "cargas", "reportes"):
+            with self.subTest(nombre):
+                respuesta = self.client.get(reverse(f"interfaz:{nombre}"))
+                self.assertEqual(respuesta.status_code, 200)
+                self.assertNotContains(respuesta, "Datos de ejemplo")
+        inicio = self.client.get(reverse("interfaz:inicio"))
+        self.assertFalse(inicio.context["alertas"])
+        self.assertEqual((inicio.context["imagenes"], inicio.context["zonas_evaluadas"]), (0, 0))
+        self.assertContains(inicio, "Sin vuelos procesados")
+        self.assertEqual(self.client.get(reverse("interfaz:cargas")).context["filas"], [])
+        self.assertEqual(self.client.get(reverse("interfaz:reportes")).context["detalle"], [])
+        zonas = self.client.get(reverse("interfaz:zonas"))
+        self.assertEqual(zonas.context["zona"]["metricas"]["estres"], "Sin datos")
+
+    @override_settings(USAR_DATOS_DEMO=False)
+    def test_desactivado_sin_zonas_en_la_base(self):
+        Hilera.objects.all().delete()
+        Zona.objects.all().delete()
+        self.assertContains(self.client.get(reverse("interfaz:zonas")), "cargar_demo")
+        self.assertEqual(self.client.get(reverse("interfaz:inicio")).status_code, 200)
+
+    def test_variable_de_entorno(self):
+        import config.settings as ajustes
+        try:
+            for valor, esperado in (("False", False), ("0", False), ("no", False), ("True", True), ("1", True)):
+                with self.subTest(valor), mock.patch.dict(os.environ, {"CENTINELA_DEMO": valor}):
+                    self.assertIs(importlib.reload(ajustes).USAR_DATOS_DEMO, esperado)
+            with mock.patch.dict(os.environ, {}, clear=False):
+                os.environ.pop("CENTINELA_DEMO", None)
+                self.assertIs(importlib.reload(ajustes).USAR_DATOS_DEMO, True)
+        finally:
+            importlib.reload(ajustes)

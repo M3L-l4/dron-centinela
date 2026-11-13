@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
+import os
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -123,6 +124,11 @@ MEDIA_ROOT = BASE_DIR / 'media'
 
 # Un vuelo interior trae unas 140 imágenes; el límite por defecto de Django es 100.
 DATA_UPLOAD_MAX_NUMBER_FILES = 1000
+
+# Datos de ejemplo (interfaz/datos_demo.py). Con True, Inicio, Zonas y Reportes los muestran
+# mientras no haya vuelos interiores procesados, y Cargas agrega las filas de CARGAS_DEMO.
+# Con False se muestran solo datos reales. Se cambia con la variable de entorno CENTINELA_DEMO.
+USAR_DATOS_DEMO = os.environ.get('CENTINELA_DEMO', 'True').strip().lower() not in ('false', '0', 'no', 'off')
 
 
 # Email

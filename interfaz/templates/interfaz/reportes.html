@@ -7,6 +7,7 @@
     <div>
       <h1 class="ct-page-title">Reportes</h1>
       <p class="ct-page-sub">Historial de vuelos y alertas por hilera</p>
+      {% include "interfaz/parciales/etiqueta_demo.html" %}
     </div>
     <button type="button" class="btn btn-primary ct-btn"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 10.5 12 15l4.5-4.5"/><path d="M4.5 19.5h15"/></svg>Descargar PDF</button>
   </header>
@@ -15,19 +16,23 @@
     <div class="ct-card-head">
       <div>
         <h2 class="ct-card-title">Historial de Anomalías</h2>
-        <p class="ct-caption">Hileras con anomalías en cada vuelo · {{ desde|date:"j b" }} a {{ hasta|date:"j b Y" }}</p>
+        <p class="ct-caption">Hileras con anomalías en cada vuelo{% if desde %} · {{ desde|date:"j b" }} a {{ hasta|date:"j b Y" }}{% endif %}</p>
       </div>
     </div>
+    {% if grafico.etiquetas %}
     <div class="ct-chart">
       <canvas id="grafico-historial" role="img" aria-label="Hileras con anomalías en cada vuelo, del {{ desde|date:'j \d\e F' }} al {{ hasta|date:'j \d\e F \d\e Y' }}">Gráfico de barras apiladas: hileras en observación y en acción inmediata en cada vuelo.</canvas>
     </div>
     {{ grafico|json_script:"datos-historial" }}
+    {% else %}
+    <p class="ct-caption" id="historial-vacio">Todavía no hay jornadas con hileras clasificadas.</p>
+    {% endif %}
   </section>
 
   <section class="ct-card" style="flex:1;min-height:0">
     <div class="ct-card-head">
       <h2 class="ct-card-title">Detalle por hilera</h2>
-      <div class="ct-input" style="height:44px" role="button" aria-label="Rango de fechas"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17"/><path d="M8 3v4"/><path d="M16 3v4"/></svg><span>{{ detalle_desde|date:"d/m/Y" }} a {{ detalle_hasta|date:"d/m/Y" }}</span><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></div>
+      <div class="ct-input" style="height:44px" role="button" aria-label="Rango de fechas"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17"/><path d="M8 3v4"/><path d="M16 3v4"/></svg><span>{% if detalle_desde %}{{ detalle_desde|date:"d/m/Y" }} a {{ detalle_hasta|date:"d/m/Y" }}{% else %}Sin registros{% endif %}</span><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></div>
     </div>
     <table class="ct-table">
       <thead><tr><th>Fecha</th><th>Zona/Hilera</th><th class="num">N° Disparos</th><th class="num">Anomalías</th><th>Estado</th></tr></thead>
