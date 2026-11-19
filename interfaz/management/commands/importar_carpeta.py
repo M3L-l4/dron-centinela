@@ -2,11 +2,15 @@
 
     python manage.py importar_carpeta D:\\DCIM\\DJI_202609101521_004 --zona A-3 --hilera 15
     python manage.py importar_carpeta <ruta> --tipo exterior --sector TECHO-3
+    python manage.py importar_carpeta <ruta> --tipo exterior --sector TECHO-3 --sin-dron   # fotos de celular
 
 Por defecto los archivos se quedan donde están (cada vuelo puede pesar varios GB) y solo se
 guardan sus rutas: si la carpeta se mueve o el disco se desconecta, el vuelo queda en ERROR al
 reprocesarlo. Con --copiar los archivos se copian a MEDIA_ROOT/importados/ y el vuelo ya no
-depende de la carpeta original. Después hay que ejecutar `procesar_vuelos`.
+depende de la carpeta original. El vuelo se procesa la próxima vez que se abra Cargas con el
+servidor encendido, o a mano con `procesar_vuelos --una-vez`.
+
+Con --sin-dron cada JPG o PNG de la carpeta es un disparo RGB (no se exige el nombre DJI).
 """
 
 import shutil
@@ -19,9 +23,9 @@ from django.db import transaction
 from django.utils import timezone
 
 from interfaz.models import Carga, Hilera, SectorMalla, Vuelo, Zona
-from interfaz.servicios.registro import archivos_de, registrar_vuelo
+from interfaz.servicios.registro import archivos_de, disparos_comunes, registrar_vuelo
 from procesamiento.config import cargar_config
-from procesamiento.lectura import agrupar_disparos
+from procesamiento.lectura import Agrupacion, agrupar_disparos
 
 
 class Command(BaseCommand):
@@ -38,8 +42,10 @@ class Command(BaseCommand):
         parser.add_argument("--forzar", action="store_true", help="Importar aunque la carpeta ya se haya importado")
         parser.add_argument("--copiar", action="store_true",
                             help="Copiar los archivos a media/importados/ en vez de dejarlos en la carpeta original")
+        parser.add_argument("--sin-dron", action="store_true",
+                            help="Fotos de celular o cámara común: cada JPG o PNG es un disparo, sin nombre DJI")
 
-    def handle(self, *args, ruta, tipo, zona, hilera, sector, fecha, forzar, copiar, **options):
+    def handle(self, *args, ruta, tipo, zona, hilera, sector, fecha, forzar, copiar, sin_dron, **options):
         carpeta = Path(ruta).resolve()
         if not carpeta.is_dir():
             raise CommandError(f"La carpeta {carpeta} no existe.")
@@ -69,9 +75,17 @@ class Command(BaseCommand):
             raise CommandError(f"La carpeta {carpeta} ya se importó. Usa --forzar para importarla otra vez.")
 
         nombres = cargar_config()["nombres"]
-        agrupacion = agrupar_disparos(archivos_de(carpeta), nombres)
-        if not agrupacion.disparos:
-            raise CommandError("La carpeta no tiene archivos con nombres DJI_AAAAMMDDHHMMSS_NNNN_….")
+        if sin_dron:
+            disparos = disparos_comunes(archivos_de(carpeta))
+            usados = {r for d in disparos for r in d.archivos.values()}
+            agrupacion = Agrupacion(disparos, [], [str(r) for r in archivos_de(carpeta) if str(r) not in usados])
+            if not disparos:
+                raise CommandError("La carpeta no tiene fotos JPG o PNG.")
+        else:
+            agrupacion = agrupar_disparos(archivos_de(carpeta), nombres)
+            if not agrupacion.disparos:
+                raise CommandError("La carpeta no tiene archivos con nombres DJI_AAAAMMDDHHMMSS_NNNN_…. "
+                                   "Si son fotos de celular o cámara común, usa --sin-dron.")
         if fecha is None:
             primera = min((d.tomada_en for d in agrupacion.disparos if d.tomada_en), default=None)
             fecha = primera.date() if primera else timezone.localdate()
@@ -92,23 +106,28 @@ class Command(BaseCommand):
                     n_imagenes=sum(len(d.archivos) for d in agrupacion.disparos),
                     zona=zona_obj, hilera=hilera_obj, sector=sector_obj,
                 )
-                vuelo = registrar_vuelo(carga, destino, nombres=nombres, origen=carpeta)
+                vuelo = registrar_vuelo(carga, destino, nombres=nombres, origen=carpeta, es_captura_dron=not sin_dron)
         except Exception:
             if copiar:
                 shutil.rmtree(destino, ignore_errors=True)
             raise
 
-        incompletos = sum(not d.completo for d in agrupacion.disparos)
+        incompletos = 0 if sin_dron else sum(not d.completo for d in agrupacion.disparos)
         self.stdout.write(f"Vuelo {vuelo.pk} del {fecha:%d/%m/%Y}: {len(agrupacion.disparos)} disparos, "
                           f"{vuelo.imagenes.count()} archivos, {len(agrupacion.posicionamiento)} de posicionamiento.")
         if incompletos:
             self.stdout.write(self.style.WARNING(f"{incompletos} disparos no traen las 4 bandas y no se analizarán."))
         if agrupacion.ignorados:
-            self.stdout.write(f"{len(agrupacion.ignorados)} archivos ignorados por no tener nombre del dron.")
+            self.stdout.write(f"{len(agrupacion.ignorados)} archivos ignorados por "
+                              f"{'no ser JPG o PNG' if sin_dron else 'no tener nombre del dron'}.")
         if not copiar:
             self.stdout.write("Los archivos quedan en la carpeta original: no la muevas ni la borres "
                               "(o usa --copiar).")
-        self.stdout.write(self.style.SUCCESS("Vuelo registrado como PENDIENTE. Ejecuta python manage.py procesar_vuelos."))
+        if sin_dron and tipo == "interior":
+            self.stdout.write(self.style.WARNING("Fotos sin dron: la hilera quedará sin clasificar (no hay bandas "
+                                                 "multiespectrales para calcular índices)."))
+        self.stdout.write(self.style.SUCCESS("Vuelo registrado como PENDIENTE. Se procesará al abrir Cargas con el "
+                                             "servidor encendido, o ejecuta python manage.py procesar_vuelos --una-vez."))
 
 
 def copiar_archivos(agrupacion, destino):

@@ -41,11 +41,12 @@ def fechas_jornadas():
 
 
 def resultados_de(fecha):
-    """Un resultado por hilera (el del vuelo procesado más reciente de esa fecha)."""
+    """Un resultado por hilera: el del vuelo procesado más reciente de esa fecha, prefiriendo los
+    vuelos del dron a los de fotos comunes (que no tienen índices)."""
     filas = (ResultadoHilera.objects
              .filter(vuelo__fecha=fecha, vuelo__tipo=Vuelo.Tipo.INTERIOR, vuelo__estado=Vuelo.Estado.PROCESADO)
              .select_related("hilera__zona", "imagen_ref", "vuelo")
-             .order_by("hilera_id", "-vuelo__procesado_en", "-vuelo_id"))
+             .order_by("hilera_id", "-vuelo__es_captura_dron", "-vuelo__procesado_en", "-vuelo_id"))
     por_hilera = {}
     for r in filas:
         por_hilera.setdefault(r.hilera_id, r)
@@ -320,7 +321,8 @@ def _malla():
              .order_by("-fecha", "-cargado_en").first())
     if vuelo is None:
         return None
-    return {"fecha": vuelo.fecha, "fotos": vuelo.n_disparos, "estado": vuelo.estado}
+    return {"fecha": vuelo.fecha, "fotos": vuelo.n_disparos, "estado": vuelo.estado,
+            "es_captura_dron": vuelo.es_captura_dron}
 
 
 def _historial(fechas):

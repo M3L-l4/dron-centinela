@@ -1,13 +1,19 @@
+import re
 from pathlib import Path
 
 from django import forms
 from django.utils import timezone
+
+from procesamiento.config import cargar_config
 
 from .models import Carga, DanoMalla, Hilera, Imagen, SectorMalla, Vuelo, Zona
 
 EXTENSIONES = {".jpg", ".jpeg", ".tif", ".tiff"}
 # Primeros bytes de cada formato, para no confiar solo en la extensión.
 FIRMAS = (b"\xff\xd8\xff", b"II*\x00", b"MM\x00*")
+# Fotos que no son del dron (celular o cámara común).
+EXTENSIONES_COMUNES = {".jpg", ".jpeg", ".png"}
+FIRMAS_COMUNES = (b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n")
 TAMANO_MAXIMO = 100 * 1024 * 1024  # 100 MB por archivo
 
 
@@ -29,6 +35,17 @@ class VariosArchivosField(forms.FileField):
         return [limpiar(data, initial)] if data else []
 
 
+class CasillaMarcadaPorDefecto(forms.CheckboxInput):
+    """Casilla que vale True si el formulario no la envía. La plantilla pone antes un campo oculto
+    con "false", para que una casilla desmarcada sí llegue (y gane la casilla si está marcada)."""
+
+    def value_from_datadict(self, data, files, name):
+        if name not in data:
+            return True
+        valores = data.getlist(name) if hasattr(data, "getlist") else [data[name]]
+        return super().value_from_datadict({name: valores[-1]}, files, name)
+
+
 class SelectHilera(forms.Select):
     """Select de hileras: cada opción lleva data-zona para el selector encadenado."""
 
@@ -40,16 +57,20 @@ class SelectHilera(forms.Select):
         return opcion
 
 
-def validar_imagen(archivo):
-    """Devuelve el motivo del rechazo, o None si la imagen se acepta."""
-    if Path(archivo.name).suffix.lower() not in EXTENSIONES:
-        return "formato no permitido (solo JPG o TIF)"
+def validar_imagen(archivo, dron=True):
+    """Devuelve el motivo del rechazo, o None si la imagen se acepta.
+
+    Del dron: JPG o TIF. Sin dron (celular o cámara común): JPG o PNG."""
+    extensiones, firmas, formatos = ((EXTENSIONES, FIRMAS, "JPG o TIF") if dron
+                                     else (EXTENSIONES_COMUNES, FIRMAS_COMUNES, "JPG o PNG"))
+    if Path(archivo.name).suffix.lower() not in extensiones:
+        return f"formato no permitido (solo {formatos})"
     if archivo.size > TAMANO_MAXIMO:
         return "supera los 100 MB"
-    inicio = archivo.read(4)
+    inicio = archivo.read(8)
     archivo.seek(0)
-    if not inicio.startswith(FIRMAS):
-        return "el contenido no es una imagen JPG o TIF"
+    if not inicio.startswith(firmas):
+        return f"el contenido no es una imagen {formatos}"
     return None
 
 
@@ -87,6 +108,13 @@ class CargaForm(forms.Form):
         required=False,
         empty_label="Elige un sector",
         widget=forms.Select(attrs={"class": "form-select ct-select-sector"}),
+    )
+    # Va antes de `imagenes`: clean_imagenes depende de él. Si no se envía, se asume dron.
+    es_captura_dron = forms.BooleanField(
+        label="Fotos tomadas con el dron",
+        required=False,
+        initial=True,
+        widget=CasillaMarcadaPorDefecto(attrs={"class": "form-check-input"}),
     )
     imagenes = VariosArchivosField(
         label="Imágenes",
@@ -140,15 +168,22 @@ class CargaForm(forms.Form):
 
     def clean_imagenes(self):
         archivos = self.cleaned_data["imagenes"]
+        dron = self.cleaned_data.get("es_captura_dron", True)
         if not archivos:
-            raise forms.ValidationError("Elige al menos una imagen JPG o TIF.")
+            raise forms.ValidationError(f"Elige al menos una imagen {'JPG o TIF' if dron else 'JPG o PNG'}.")
         errores = []
         for archivo in archivos:
-            motivo = validar_imagen(archivo)
+            motivo = validar_imagen(archivo, dron)
             if motivo:
                 errores.append(f"{archivo.name}: {motivo}.")
         if errores:
             raise forms.ValidationError(errores)
+        if dron:
+            patron = re.compile(cargar_config()["nombres"]["disparo"], re.IGNORECASE)
+            if not any(patron.match(a.name) for a in archivos):
+                raise forms.ValidationError(
+                    "Ninguna foto tiene el nombre que pone el dron (por ejemplo DJI_20260910152425_0001_D.JPG). "
+                    "Si no son fotos del dron, desmarca «Fotos tomadas con el dron».")
         return archivos
 
 

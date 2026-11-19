@@ -10,7 +10,7 @@ HEURÍSTICOS y están en `procesamiento/config.toml` y `procesamiento/umbrales.t
 ```
 Carga (web) o importar_carpeta ──► Vuelo PENDIENTE + Imagen por archivo (agrupadas por disparo)
                                         │
-                     procesar_vuelos ───┤ PENDIENTE → PROCESANDO (UPDATE condicional)
+  hilo automático o procesar_vuelos ───┤ PENDIENTE → PROCESANDO (UPDATE condicional)
                                         │
    por disparo:  lectura → calibración → alineación ECC → máscara → banda de hilera
                  → índices (solo en la máscara) → daño foliar (en el dosel)
@@ -119,11 +119,20 @@ el ER. **Carga**, que ya existía, no cambió ningún campo.
    `tipo_alerta`: DEFICIENCIA si bajan NDRE o GNDVI sin daño visible, ENFERMEDAD si hay daño foliar o
    manchas, NINGUNA si es verde. Si el NDVI mediano de la jornada cae fuera de 0,2–0,95 se agrega la
    advertencia "revisar calibración o máscara".
-9. **Segundo plano idempotente.** `procesar_vuelos` reclama cada vuelo con un UPDATE condicional
+9. **Segundo plano idempotente.** Al subir una carga por la web, `interfaz/servicios/automatico.py`
+   lanza (tras el commit) un único hilo que procesa los PENDIENTE hasta vaciarlos; la primera vez en
+   cada proceso del servidor devuelve a PENDIENTE los vuelos que quedaron en PROCESANDO. El hilo y
+   `procesar_vuelos` reclaman cada vuelo con un UPDATE condicional
    (PENDIENTE → PROCESANDO), analiza fuera de la transacción y guarda todo dentro de una
    transacción. Reprocesar reemplaza los resultados (restricciones únicas `(vuelo, num_disparo,
    banda)` y `(vuelo, hilera)`).
-10. **Malla.** `procesamiento/malla.py::detectar_roturas` es solo un contrato y devuelve `[]`. En
+10. **Fotos sin dron.** `Vuelo.es_captura_dron = False` (casilla en Cargas o `importar_carpeta
+    --sin-dron`): cada JPG o PNG es un disparo RGB, ordenado por la fecha EXIF. En EXTERIOR se procesa
+    como siempre (miniatura con la rotación EXIF + `detectar_roturas`). En INTERIOR no se alinea ni se
+    calculan índices: se crea el `ResultadoHilera` sin nivel con el motivo «Fotos no capturadas con
+    el dron…». En una jornada, el resultado de un vuelo del dron gana al de fotos comunes de la misma
+    hilera, y un día solo con fotos comunes no cuenta como jornada anterior.
+11. **Malla.** `procesamiento/malla.py::detectar_roturas` es solo un contrato y devuelve `[]`. En
     vuelos EXTERIOR, `procesar_vuelos` la invoca para cada RGB y guarda cada detección como
     `DanoMalla` AUTOMATICO PENDIENTE. Al reprocesar solo se reemplazan esas; las MANUAL y las
     revisadas se conservan.
@@ -202,8 +211,10 @@ el ER. **Carga**, que ya existía, no cambió ningún campo.
 python manage.py importar_carpeta <carpeta> --zona A-3 [--hilera 15] [--fecha AAAA-MM-DD]
 python manage.py importar_carpeta <carpeta> --zona A-3 --copiar     # copia los archivos a media/
 python manage.py importar_carpeta <carpeta> --tipo exterior --sector TECHO-3
+python manage.py importar_carpeta <carpeta> --tipo exterior --sector TECHO-3 --sin-dron   # fotos de celular
 python manage.py procesar_vuelos --una-vez
 python manage.py procesar_vuelos --intervalo 60
+python manage.py procesar_vuelos --recuperar --una-vez   # retoma los que quedaron en PROCESANDO
 python manage.py reporte_alineacion [--vuelo ID ...]
 python manage.py generar_vuelo_sintetico [--fecha AAAA-MM-DD] [--semilla N] [--disparos N]
 ```

@@ -17,6 +17,7 @@ from procesamiento import sintetico
 from procesamiento.malla import Deteccion
 
 from .management.commands.generar_vuelo_sintetico import ESTRES, MANCHAS, generar
+from .servicios.registro import registrar_vuelo
 from .models import Carga, DanoMalla, Hilera, Imagen, ResultadoHilera, Vuelo, Zona
 from .tests import JPG, TIF, cargar_demo
 
@@ -66,11 +67,22 @@ class RegistroVueloTests(MediaTemporal):
         self.assertContains(tabla, '<td class="num">2</td>', html=True)
         self.assertEqual(tabla.context["filas"][0]["estado"], "En proceso")
 
-    def test_archivos_sin_nombre_dji_terminan_en_error_legible(self):
+    def test_fotos_del_dron_sin_nombre_dji_se_rechazan_al_subir(self):
         b3 = Zona.objects.get(nombre="B-3")
-        self.client.post(reverse("interfaz:cargas"), {"fecha_vuelo": "2026-10-10", "tipo": "interior", "zona": b3.pk,
-                                                       "hilera": Hilera.objects.get(zona=b3, numero=15).pk,
-                                                       "imagenes": [SimpleUploadedFile("a.jpg", JPG)]})
+        respuesta = self.client.post(reverse("interfaz:cargas"), {
+            "fecha_vuelo": "2026-10-10", "tipo": "interior", "zona": b3.pk,
+            "hilera": Hilera.objects.get(zona=b3, numero=15).pk, "imagenes": [SimpleUploadedFile("a.jpg", JPG)]})
+        self.assertContains(respuesta, "Ninguna foto tiene el nombre que pone el dron")
+        self.assertContains(respuesta, "desmarca «Fotos tomadas con el dron»")
+        self.assertFalse(Carga.objects.exists())
+
+    def test_vuelo_del_dron_sin_nombres_dji_termina_en_error_legible(self):
+        carpeta = Path(self.media) / "sin_dji"
+        carpeta.mkdir()
+        (carpeta / "a.jpg").write_bytes(JPG)
+        carga = Carga.objects.create(fecha_vuelo="2026-10-10", tipo="interior", n_imagenes=1, carpeta="sin_dji",
+                                     zona=Zona.objects.get(nombre="B-3"))
+        registrar_vuelo(carga, carpeta)
         self.procesar()
         vuelo = Vuelo.objects.get()
         self.assertEqual(vuelo.estado, "ERROR")

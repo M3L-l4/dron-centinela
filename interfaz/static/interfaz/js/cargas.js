@@ -16,11 +16,14 @@
   var zona = form.elements.zona;
   var hilera = form.elements.hilera;
   var sector = form.elements.sector;
+  var dron = form.querySelector("input[type=checkbox][name=es_captura_dron]");
   var modalEl = document.getElementById("modal-confirmar");
   var modal = modalEl && window.bootstrap ? bootstrap.Modal.getOrCreateInstance(modalEl) : null;
   var hayZonas = form.dataset.hayZonas === "1";
 
-  var EXTENSIONES = ["jpg", "jpeg", "tif", "tiff"];
+  // Fotos del dron: JPG o TIF. Fotos de celular o cámara común: JPG o PNG.
+  var EXTENSIONES_DRON = ["jpg", "jpeg", "tif", "tiff"];
+  var EXTENSIONES_COMUNES = ["jpg", "jpeg", "png"];
   var TAMANO_MAXIMO = 100 * 1024 * 1024;
   var archivos = []; // { file, motivo } — motivo vacío si el archivo se acepta
   var enviando = false;
@@ -42,9 +45,18 @@
     return (bytes / (1024 * 1024)).toLocaleString("es-CL", opciones) + " MB";
   }
 
+  function esDron() {
+    return !dron || dron.checked;
+  }
+
+  function formatos() {
+    return esDron() ? "JPG o TIF" : "JPG o PNG";
+  }
+
   function motivoRechazo(file) {
     var extension = file.name.split(".").pop().toLowerCase();
-    if (file.name.indexOf(".") < 0 || EXTENSIONES.indexOf(extension) < 0) return "Solo JPG o TIF";
+    var permitidas = esDron() ? EXTENSIONES_DRON : EXTENSIONES_COMUNES;
+    if (file.name.indexOf(".") < 0 || permitidas.indexOf(extension) < 0) return "Solo " + formatos();
     if (file.size > TAMANO_MAXIMO) return "Supera 100 MB";
     return "";
   }
@@ -224,6 +236,21 @@
     actualizar();
   });
 
+  // Origen de las fotos: cambia los formatos aceptados y vuelve a revisar los archivos elegidos.
+  function mostrarOrigen() {
+    input.accept = (esDron() ? EXTENSIONES_DRON : EXTENSIONES_COMUNES).map(function (e) { return "." + e; }).join(",");
+    document.getElementById("formatos-dron").hidden = !esDron();
+    document.getElementById("formatos-comunes").hidden = esDron();
+  }
+  if (dron) {
+    dron.addEventListener("change", function () {
+      archivos.forEach(function (a) { a.motivo = motivoRechazo(a.file); });
+      mostrarOrigen();
+      mostrarErrores([]);
+      actualizar();
+    });
+  }
+
   // Campos del vuelo
   form.querySelectorAll("input[name=tipo]").forEach(function (radio) {
     radio.addEventListener("change", function () {
@@ -270,6 +297,7 @@
       tipoActual() === "interior"
         ? filaResumen("Zona / Hilera", textoOpcion(zona) + " · " + textoOpcion(hilera))
         : filaResumen("Sector de malla", textoOpcion(sector)),
+      filaResumen("Origen de las fotos", esDron() ? "Dron" : "Celular o cámara común (sin dron)"),
       filaResumen("Imágenes", aceptados.length + " · " + tamano(aceptados.reduce(function (s, a) { return s + a.file.size; }, 0)))
     );
   }
@@ -277,7 +305,7 @@
   form.addEventListener("submit", function (e) {
     e.preventDefault();
     if (!validos().length) {
-      mostrarErrores({ imagenes: ["Elige al menos una imagen JPG o TIF."] });
+      mostrarErrores({ imagenes: ["Elige al menos una imagen " + formatos() + "."] });
       return;
     }
     if (faltanDatos()) return;
@@ -329,5 +357,27 @@
   }
 
   mostrarBloques();
+  mostrarOrigen();
   actualizar();
+})();
+
+/* Cargas anteriores: mientras algún vuelo esté en proceso, se vuelve a pedir la página cada
+   pocos segundos y se reemplaza solo la tabla (el formulario no se toca). */
+(function () {
+  var INTERVALO = 5000;
+  function revisar() {
+    var tabla = document.getElementById("tabla-cargas");
+    if (!tabla || tabla.dataset.enProceso !== "1" || !window.fetch) return;
+    setTimeout(function () {
+      fetch(window.location.pathname, { headers: { "X-Requested-With": "fetch" }, credentials: "same-origin" })
+        .then(function (r) { return r.ok ? r.text() : Promise.reject(r.status); })
+        .then(function (html) {
+          var nueva = new DOMParser().parseFromString(html, "text/html").getElementById("tabla-cargas");
+          if (nueva) tabla.replaceWith(nueva);
+          revisar();
+        })
+        .catch(function () { revisar(); });
+    }, INTERVALO);
+  }
+  revisar();
 })();

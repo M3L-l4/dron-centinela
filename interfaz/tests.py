@@ -16,6 +16,9 @@ from .models import Carga, Hilera, SectorMalla, Zona
 JPG = b"\xff\xd8\xff\xe0" + b"\x00" * 64
 TIF = b"II*\x00" + b"\x00" * 64
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
+# Nombres que pone el dron: con «Fotos tomadas con el dron» marcado, al menos una foto debe tenerlo.
+DJI_JPG = "DJI_20261012101010_0001_D.JPG"
+DJI_TIF = "DJI_20261012101010_0001_MS_R.TIF"
 
 
 def cargar_demo():
@@ -202,8 +205,8 @@ class CargasTests(TestCase):
 
     def test_sube_jpg_y_tif(self):
         respuesta = self.subir(
-            SimpleUploadedFile("vuelo_001.jpg", JPG),
-            SimpleUploadedFile("vuelo_002.TIF", TIF),
+            SimpleUploadedFile(DJI_JPG, JPG),
+            SimpleUploadedFile(DJI_TIF, TIF),
             tipo="exterior",
         )
         self.assertRedirects(respuesta, reverse("interfaz:cargas"))
@@ -211,7 +214,7 @@ class CargasTests(TestCase):
         self.assertEqual((carga.n_imagenes, carga.tipo, carga.sector), (2, "exterior", self.techo3))
         self.assertTrue(carga.carpeta.endswith("-exterior-TECHO-3"))
         guardados = sorted(p.name for p in (Path(self.media) / carga.carpeta).iterdir())
-        self.assertEqual(guardados, ["vuelo_001.jpg", "vuelo_002.TIF"])
+        self.assertEqual(guardados, [DJI_JPG, DJI_TIF])
 
         tabla = self.client.get(reverse("interfaz:cargas"))
         self.assertContains(tabla, "Exterior · malla")
@@ -229,7 +232,7 @@ class CargasTests(TestCase):
         self.assertFalse(Carga.objects.exists())
 
     def test_interior_con_zona_e_hilera(self):
-        respuesta = self.subir(SimpleUploadedFile("a.jpg", JPG), ubicacion={"zona": self.b3.pk, "hilera": self.h15_s.pk})
+        respuesta = self.subir(SimpleUploadedFile(DJI_JPG, JPG), ubicacion={"zona": self.b3.pk, "hilera": self.h15_s.pk})
         self.assertRedirects(respuesta, reverse("interfaz:cargas"))
         carga = Carga.objects.get()
         self.assertEqual(carga.hilera, self.h15_s)
@@ -304,7 +307,7 @@ class CargasTests(TestCase):
 
     def test_respuesta_json_para_xhr(self):
         cabecera = {"HTTP_X_REQUESTED_WITH": "XMLHttpRequest"}
-        ok = self.subir(SimpleUploadedFile("a.jpg", JPG), **cabecera)
+        ok = self.subir(SimpleUploadedFile(DJI_JPG, JPG), **cabecera)
         self.assertEqual(ok.json(), {"ok": True, "url": reverse("interfaz:cargas")})
         error = self.subir(SimpleUploadedFile("a.png", PNG), ubicacion={}, **cabecera)
         self.assertEqual(error.status_code, 400)

@@ -35,8 +35,12 @@ Si PowerShell bloquea la activación del entorno virtual, ejecutar una vez
 ## Análisis de las imágenes del dron
 
 El análisis está en el paquete `procesamiento/` (numpy, OpenCV y rasterio, sin Django) y corre en
-segundo plano. Cada carga aparece *En proceso* en la tabla de Cargas; `procesar_vuelos` la deja
-*Analizado* (o *Analizado, sin clasificar*, con el motivo) o *Error*. Para vuelos grandes conviene
+segundo plano. Al subir una carga por la web el servidor la analiza solo, en un hilo aparte: aparece
+*En proceso* en la tabla de Cargas y pasa sola a *Analizado* (o *Analizado, sin clasificar*, con el
+motivo) o *Error*, aunque se cierre la página. Si se detiene el servidor a mitad de un análisis, ese
+vuelo se retoma la próxima vez que se abra Cargas o se suba otra carga. `procesar_vuelos` queda como
+respaldo manual (vuelos importados, reprocesos); `--recuperar` retoma a mano los que quedaron en
+*Procesando*. Se desactiva con `CENTINELA_PROCESAR_AL_SUBIR=False`. Para vuelos grandes conviene
 importar la carpeta copiada de la tarjeta SD en vez de subirla por el navegador. Sin `--copiar` los
 archivos se quedan en esa carpeta y no hay que moverla; con `--copiar` se guardan en `media/`:
 
@@ -49,7 +53,13 @@ python manage.py reporte_alineacion
 `reporte_alineacion` muestra la correlación ECC por vuelo, disparo y banda, para recalibrar el
 umbral con vuelos cenitales reales.
 
-Para probar sin el dron: `python manage.py generar_vuelo_sintetico` y luego `procesar_vuelos --una-vez`.
+**Fotos que no son del dron.** En Cargas, al desmarcar «Fotos tomadas con el dron» se aceptan fotos
+JPG o PNG de celular o cámara común, sin exigir el nombre DJI: cada foto es un disparo. En la malla se
+revisan igual que las del dron; en el cultivo se guardan, pero la hilera queda *Sin clasificar*
+porque no hay bandas multiespectrales para calcular NDVI/NDRE. Si el mismo día hay un vuelo del dron
+de esa hilera, manda el resultado del dron. Desde una carpeta: `importar_carpeta <ruta> --sin-dron`.
+
+Para generar datos de prueba sin el dron: `python manage.py generar_vuelo_sintetico` y luego `procesar_vuelos --una-vez`.
 Los datos sintéticos quedan marcados como tales.
 
 Los umbrales son provisionales o heurísticos y los hallazgos son posibles causas por revisar, no

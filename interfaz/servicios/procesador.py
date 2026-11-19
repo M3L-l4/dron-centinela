@@ -1,4 +1,5 @@
-"""Procesamiento en segundo plano de los Vuelo PENDIENTE (lo usa `procesar_vuelos`).
+"""Procesamiento en segundo plano de los Vuelo PENDIENTE (lo usan el hilo de `automatico.py`,
+que se lanza al subir una carga por la web, y el comando `procesar_vuelos`).
 
 1. Se reclama el vuelo pasándolo de PENDIENTE a PROCESANDO con un UPDATE condicional,
    para que dos procesos no tomen el mismo vuelo.
@@ -32,6 +33,12 @@ class ErrorProcesamiento(Exception):
 
 def reclamar(vuelo_id):
     return Vuelo.objects.filter(pk=vuelo_id, estado=Vuelo.Estado.PENDIENTE).update(estado=Vuelo.Estado.PROCESANDO) == 1
+
+
+def recuperar_colgados():
+    """Devuelve a PENDIENTE los vuelos que quedaron en PROCESANDO (p. ej. si se detuvo el servidor
+    a mitad de un análisis). Solo debe llamarse cuando no hay ningún análisis en curso."""
+    return Vuelo.objects.filter(estado=Vuelo.Estado.PROCESANDO).update(estado=Vuelo.Estado.PENDIENTE)
 
 
 def procesar_pendientes(config=None, umbrales=None, salida=None):
@@ -92,21 +99,28 @@ def mensaje_archivos_faltantes(faltan, total):
 def _miniatura(imagen, lado):
     """JPG reducido de la RGB en MEDIA_ROOT/miniaturas/<vuelo>/. Devuelve la ruta relativa a MEDIA_ROOT."""
     from PIL import Image as PilImage
+    from PIL import ImageOps
 
     relativa = Path("miniaturas") / str(imagen.vuelo_id) / (Path(imagen.ruta_original).stem + ".jpg")
     destino = Path(settings.MEDIA_ROOT) / relativa
     destino.parent.mkdir(parents=True, exist_ok=True)
     with PilImage.open(imagen.ruta_original) as foto:
         foto.draft("RGB", (lado, lado))
-        foto = foto.convert("RGB")
+        foto = ImageOps.exif_transpose(foto).convert("RGB")  # fotos de celular giradas
         foto.thumbnail((lado, lado))
         foto.save(destino, "JPEG", quality=85)
     return relativa.as_posix()
 
 
+MOTIVO_SIN_DRON = ("Fotos no capturadas con el dron: no hay bandas multiespectrales "
+                   "para calcular NDVI/NDRE")
+
+
 def procesar(vuelo, config, umbrales):
     disparos = _disparos(vuelo)
     if not disparos:
+        if not vuelo.es_captura_dron:
+            raise ErrorProcesamiento("La carga no trae fotos JPG o PNG.")
         raise ErrorProcesamiento("No hay disparos con nombres DJI en la carpeta de la carga "
                                  "(se esperan archivos como DJI_20260910152425_0001_MS_R.TIF).")
     faltan = [i for grupo in disparos.values() for i in grupo.values() if not _existe(i)]
@@ -131,6 +145,11 @@ def procesar(vuelo, config, umbrales):
                 for imagen_id, lista in detecciones.items() for d in lista
             ])
             _terminar(vuelo)
+        return
+
+    if not vuelo.es_captura_dron:
+        # Cultivo con fotos comunes: se guardan (con miniatura), pero sin alinear ni calcular índices.
+        _sin_bandas(vuelo, disparos, miniaturas, umbrales)
         return
 
     completos = {n: g for n, g in disparos.items() if all(b in g for b in pipeline.BANDAS_MS)}
@@ -183,6 +202,25 @@ def procesar(vuelo, config, umbrales):
         reclasificar_jornada(vuelo.fecha, umbrales)
 
 
+def _sin_bandas(vuelo, disparos, miniaturas, umbrales):
+    """Vuelo INTERIOR sin dron: la hilera queda sin clasificar, con el motivo."""
+    hilera = vuelo.carga.hilera if vuelo.carga_id else None
+    metricas = {"motivo": MOTIVO_SIN_DRON, "confiable": False}
+    with transaction.atomic():
+        _guardar_miniaturas(miniaturas)
+        Imagen.objects.filter(vuelo=vuelo, banda=Imagen.Banda.RGB).update(metricas=metricas)
+        ResultadoHilera.objects.filter(vuelo=vuelo).delete()
+        if hilera is not None:
+            ResultadoHilera.objects.create(
+                vuelo=vuelo, hilera=hilera, imagen_ref=next(iter(disparos.values()))["RGB"],
+                n_disparos=len(disparos),
+                motivo={"resumen": MOTIVO_SIN_DRON, "valida": False, "manchas": False, "regiones": [],
+                        "disparos_excluidos": [], "sin_dron": True},
+            )
+        _terminar(vuelo)
+        reclasificar_jornada(vuelo.fecha, umbrales)
+
+
 def _guardar_miniaturas(miniaturas):
     for imagen_id, ruta in miniaturas.items():
         Imagen.objects.filter(pk=imagen_id).update(ruta_miniatura=ruta)
@@ -196,7 +234,8 @@ def _resultados_jornada(fecha):
     """Último resultado de cada hilera en los vuelos INTERIOR PROCESADO de la fecha."""
     resultados = (ResultadoHilera.objects
                   .filter(vuelo__fecha=fecha, vuelo__tipo=Vuelo.Tipo.INTERIOR, vuelo__estado=Vuelo.Estado.PROCESADO)
-                  .select_related("vuelo").order_by("hilera_id", "-vuelo__procesado_en", "-vuelo_id"))
+                  .select_related("vuelo")
+                  .order_by("hilera_id", "-vuelo__es_captura_dron", "-vuelo__procesado_en", "-vuelo_id"))
     por_hilera = {}
     for r in resultados:
         por_hilera.setdefault(r.hilera_id, r)
@@ -204,8 +243,9 @@ def _resultados_jornada(fecha):
 
 
 def fecha_anterior(fecha):
+    # Solo jornadas con fotos del dron: las fotos comunes no tienen índices con qué comparar.
     return (Vuelo.objects.filter(fecha__lt=fecha, tipo=Vuelo.Tipo.INTERIOR, estado=Vuelo.Estado.PROCESADO,
-                                 resultados__isnull=False)
+                                 resultados__isnull=False, es_captura_dron=True)
             .order_by("-fecha").values_list("fecha", flat=True).first())
 
 

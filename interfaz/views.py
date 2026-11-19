@@ -18,6 +18,7 @@ from . import resultados
 from . import revision_malla as rm
 from .forms import CargaForm, DanoManualForm
 from .models import Carga, DanoMalla, Imagen, SectorMalla, Vuelo, Zona
+from .servicios.automatico import hay_trabajo, programar_procesamiento
 from .servicios.registro import registrar_vuelo
 
 # Las pantallas leen los ResultadoHilera de una jornada procesada (resultados.py): la última, o la
@@ -299,8 +300,10 @@ def _guardar_carga(form):
             hilera=hilera,
             sector=sector,
         )
-        # Cada Carga crea su Vuelo PENDIENTE; lo analiza `procesar_vuelos`.
-        registrar_vuelo(carga, Path(settings.MEDIA_ROOT) / carpeta)
+        # Cada Carga crea su Vuelo PENDIENTE; un hilo en segundo plano lo analiza apenas se
+        # confirma la transacción (servicios/automatico.py).
+        registrar_vuelo(carga, Path(settings.MEDIA_ROOT) / carpeta, es_captura_dron=datos["es_captura_dron"])
+        programar_procesamiento()
     return carga
 
 
@@ -319,7 +322,9 @@ def _fila_carga(carga):
     vuelo = getattr(carga, "vuelo", None)
     if vuelo is not None:
         estado, tono = ESTADO_VUELO[vuelo.estado]
-        fila.update({"imagenes": vuelo.n_disparos, "tono": tono, "estado": estado, "mensaje": vuelo.mensaje_error})
+        fila.update({"imagenes": vuelo.n_disparos, "tono": tono, "estado": estado, "mensaje": vuelo.mensaje_error,
+                     "sin_dron": not vuelo.es_captura_dron,
+                     "en_proceso": vuelo.estado in (Vuelo.Estado.PENDIENTE, Vuelo.Estado.PROCESANDO)})
         if vuelo.estado == Vuelo.Estado.PROCESADO and vuelo.tipo == Vuelo.Tipo.INTERIOR:
             motivo = _sin_clasificar(vuelo)
             if motivo:
@@ -361,6 +366,9 @@ def cargas(request):
             return JsonResponse({"ok": False, "errores": errores}, status=400)
     else:
         form = CargaForm()
+        # Retoma lo que quedó pendiente (vuelos importados a mano o interrumpidos al detener el servidor).
+        if hay_trabajo():
+            programar_procesamiento()
 
     filas = [_fila_carga(c) for c in Carga.objects.select_related("zona", "hilera", "sector", "vuelo").prefetch_related("vuelo__resultados")]
     total_cargas = len(filas)
@@ -385,6 +393,10 @@ def cargas(request):
         "total_cargas": total_cargas,
         # La etiqueta "Datos de ejemplo" aparece solo si alguna fila de ejemplo queda a la vista.
         "datos_demo": any(f.get("demo") for f in filas[:8]),
+        # Mientras haya vuelos por analizar, cargas.js refresca la tabla para mostrar el estado nuevo.
+        # Sale de las mismas filas (no de otra consulta), para que coincida con lo que se muestra
+        # aunque el hilo termine justo mientras se arma la página.
+        "en_proceso": any(f.get("en_proceso") for f in filas),
     })
 
 

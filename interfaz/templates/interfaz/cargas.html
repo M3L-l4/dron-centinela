@@ -25,7 +25,8 @@
     <div class="ct-drop" id="zona-drop">
       <span class="ct-drop-icon"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 17.5H7a4.5 4.5 0 0 1-.7-8.95 6 6 0 0 1 11.6 1.2 3.9 3.9 0 0 1-.4 7.75h-1"/><path d="M12 21v-8.5"/><path d="M8.8 15.2 12 12l3.2 3.2"/></svg></span>
       <p class="ct-drop-title">Arrastra las fotografías del vuelo aquí</p>
-      <p class="ct-muted">Imágenes RGB y multiespectrales del dron, en JPG o TIF · hasta 100 MB cada una</p>
+      <p class="ct-muted" id="formatos-dron">Imágenes RGB y multiespectrales del dron, en JPG o TIF · hasta 100 MB cada una</p>
+      <p class="ct-muted" id="formatos-comunes" hidden>Fotos de celular o cámara común, en JPG o PNG · hasta 100 MB cada una</p>
       <label class="btn btn-primary ct-btn" for="{{ form.imagenes.id_for_label }}" tabindex="0" id="btn-examinar"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5v10A1.5 1.5 0 0 0 5 19h14a1.5 1.5 0 0 0 1.5-1.5V9A1.5 1.5 0 0 0 19 7.5h-7l-2-2.5H5A1.5 1.5 0 0 0 3.5 6.5z"/></svg>Examinar archivos</label>
       <input class="visually-hidden" type="file" name="{{ form.imagenes.html_name }}" id="{{ form.imagenes.id_for_label }}" multiple accept=".jpg,.jpeg,.tif,.tiff">
     </div>
@@ -55,6 +56,16 @@
             {% for radio in form.tipo %}<label for="{{ radio.id_for_label }}">{{ radio.tag }}{{ radio.choice_label }}</label>{% endfor %}
           </div>
           <div class="invalid-feedback{% if form.tipo.errors %} d-block{% endif %}" data-error="tipo">{{ form.tipo.errors|join:" " }}</div>
+        </div>
+        <div class="ct-field ct-field--casilla">
+          <span class="ct-label">Origen de las fotos</span>
+          <div class="form-check">
+            {# El oculto hace que una casilla desmarcada también se envíe (ver CasillaMarcadaPorDefecto). #}
+            <input type="hidden" name="{{ form.es_captura_dron.html_name }}" value="false">
+            <input class="form-check-input" type="checkbox" name="{{ form.es_captura_dron.html_name }}" id="{{ form.es_captura_dron.id_for_label }}" value="true"{% if form.es_captura_dron.value %} checked{% endif %}>
+            <label class="form-check-label" for="{{ form.es_captura_dron.id_for_label }}">{{ form.es_captura_dron.label }}</label>
+          </div>
+          <div class="invalid-feedback{% if form.es_captura_dron.errors %} d-block{% endif %}" data-error="es_captura_dron">{{ form.es_captura_dron.errors|join:" " }}</div>
         </div>
         <div class="ct-field" data-bloque="interior"{% if tipo == "exterior" %} hidden{% endif %}>
           <label class="ct-label" for="{{ form.zona.id_for_label }}">Zona <span class="ct-muted">(obligatoria)</span></label>
@@ -99,13 +110,13 @@
     </div>
   </div>
 
-  <section class="ct-card">
+  <section class="ct-card" id="tabla-cargas" data-en-proceso="{{ en_proceso|yesno:'1,0' }}">
     <div class="ct-card-head">
       <div>
         <h2 class="ct-card-title"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>Cargas anteriores</h2>
         <p class="ct-card-sub">Historial de vuelos registrados</p>
       </div>
-      <span class="ct-pill"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true" style="width:14px;height:14px"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4.5V9h-4.5"/></svg>El análisis de cada carga se hace en segundo plano</span>
+      <span class="ct-pill"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true" style="width:14px;height:14px"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4.5V9h-4.5"/></svg>El análisis de cada carga empieza solo, en segundo plano{% if en_proceso %} · el estado se actualiza automáticamente{% endif %}</span>
     </div>
     <div class="ct-table-wrap">
     <table class="ct-table">
@@ -114,7 +125,7 @@
         {% for f in filas %}
         <tr>
           <td class="ct-num">{{ f.fecha_vuelo|date:"d/m/Y" }}</td>
-          <td>{{ f.tipo }}</td>
+          <td>{{ f.tipo }}{% if f.sin_dron %} <span class="ct-muted">· Fotos sin dron</span>{% endif %}</td>
           <td>{{ f.ubicacion }}</td>
           <td class="num">{{ f.imagenes }}</td>
           <td class="ct-num">{{ f.cargado_el|date:"d/m/Y H:i" }}</td>

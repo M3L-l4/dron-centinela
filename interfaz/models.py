@@ -114,7 +114,7 @@ class Carga(models.Model):
 # Análisis de las imágenes del dron (ER del informe)
 
 class Vuelo(models.Model):
-    """Un vuelo del dron, tal como llega en una Carga. Lo procesa `procesar_vuelos`."""
+    """Un vuelo, tal como llega en una Carga. Se procesa solo al subirlo (servicios/automatico.py)."""
 
     class Tipo(models.TextChoices):
         INTERIOR = "INTERIOR", "Interior · cultivo"
@@ -138,6 +138,9 @@ class Vuelo(models.Model):
     # Rutas de los archivos PPK y MRK de la misión. Se guardan sin procesarlos.
     archivos_posicionamiento = models.JSONField(default=list, blank=True)
     sintetico = models.BooleanField(default=False)
+    # False si las fotos no vienen del dron (celular o cámara común): cada imagen es un disparo RGB,
+    # sin bandas multiespectrales. En malla se revisan igual; en cultivo la hilera queda sin clasificar.
+    es_captura_dron = models.BooleanField("Fotos tomadas con el dron", default=True)
     # Umbral ECC (config.toml, [alineacion] umbral_ecc) con que se procesó el vuelo interior.
     umbral_ecc = models.FloatField(null=True, blank=True)
 

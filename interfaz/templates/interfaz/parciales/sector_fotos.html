@@ -16,7 +16,7 @@
       <span class="ct-foto-texto">
         <b>Foto {{ f.numero }}</b>
         <span class="ct-foto-archivo">{{ f.obj.ruta_original|nombre_archivo }}</span>
-        <span class="ct-foto-estado">{% if f.danos %}<i class="ct-dot ct-dot--danger" aria-hidden="true"></i>{{ f.danos }} rotura{{ f.danos|pluralize }}{% else %}<i class="ct-dot" aria-hidden="true"></i>Sin roturas{% endif %}</span>
+        <span class="ct-foto-estado">{% if f.danos %}<i class="ct-dot ct-dot--danger" aria-hidden="true"></i>{{ f.danos }} rotura{{ f.danos|pluralize }}{% else %}<i class="ct-dot" aria-hidden="true"></i>Sin roturas{% endif %}{% if not f.obj.vuelo.es_captura_dron %} · sin dron{% endif %}</span>
       </span>
     </a></li>
     {% endfor %}

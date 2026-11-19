@@ -148,7 +148,7 @@
         </ul>
         {% elif malla %}
         <p class="ct-list-title">Vuelo exterior del {{ malla.fecha|date:"d b Y" }}</p>
-        <p class="ct-caption" style="margin-top:var(--space-1)">{{ malla.fotos }} fotografías del techo y los laterales esperan revisión.</p>
+        <p class="ct-caption" style="margin-top:var(--space-1)">{{ malla.fotos }} fotografías del techo y los laterales{% if not malla.es_captura_dron %} (tomadas sin dron){% endif %} esperan revisión.</p>
         {% else %}
         <p class="ct-caption">Todavía no hay vuelos exteriores registrados.</p>
         {% endif %}
