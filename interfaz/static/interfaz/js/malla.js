@@ -1,10 +1,35 @@
-/* Malla: cambiar de vuelo y marcar una rotura dibujando un rectángulo sobre la foto.
+/* Malla: marcar una rotura dibujando un rectángulo sobre la foto.
    Sin librerías. El servidor vuelve a validar todo lo que se envía. */
 (function () {
-  var selector = document.getElementById("selector-fecha");
-  if (selector) {
-    selector.addEventListener("change", function () { selector.form.submit(); });
+  // Al elegir un sector o una foto (o al confirmar, descartar o validar) la página se recarga: se guarda la
+  // posición para volver al mismo lugar y que el detalle siga a la vista bajo el esquema.
+  var CLAVE_SCROLL = "centinela-malla-scroll";
+  try {
+    var guardado = sessionStorage.getItem(CLAVE_SCROLL);
+    if (guardado !== null) {
+      sessionStorage.removeItem(CLAVE_SCROLL);
+      window.scrollTo(0, parseInt(guardado, 10) || 0);
+    }
+  } catch (e) { /* sin sessionStorage la página simplemente parte arriba */ }
+  function guardarScroll() {
+    try { sessionStorage.setItem(CLAVE_SCROLL, String(window.scrollY)); } catch (e) { /* sin almacenamiento */ }
   }
+  document.addEventListener("click", function (evento) {
+    var enlace = evento.target.closest("a[data-conservar-scroll]");
+    if (enlace && !evento.ctrlKey && !evento.metaKey && !evento.shiftKey && evento.button === 0) guardarScroll();
+  });
+  document.addEventListener("submit", function (evento) {
+    if (evento.defaultPrevented) return; // el formulario no se envió (falta un dato)
+    if (evento.target.closest("[data-conservar-scroll]") || evento.target.id === "form-rotura") guardarScroll();
+  });
+
+  // Los avisos de "Guardado" se cierran solos; los de error quedan hasta que se cierran.
+  document.querySelectorAll(".ct-avisos [data-autocerrar]").forEach(function (aviso) {
+    setTimeout(function () {
+      if (window.bootstrap) bootstrap.Alert.getOrCreateInstance(aviso).close();
+      else aviso.remove();
+    }, 6000);
+  });
 
   var visor = document.getElementById("visor-malla");
   var boton = document.getElementById("btn-marcar");

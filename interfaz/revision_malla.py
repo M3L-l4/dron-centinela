@@ -74,44 +74,20 @@ def es_demo(fecha):
     return _procesados().filter(fecha=fecha, sintetico=True).exists()
 
 
-# Esquema en planta (unidades del SVG, viewBox 0 0 760 560). El acceso queda al oeste, como en Zonas.
-ANCHO_SVG, ALTO_SVG = 760, 560
-_GEOMETRIA = {
-    "LATERAL-N": (110, 16, 540, 64, "h"),
-    "LATERAL-S": (110, 480, 540, 64, "h"),
-    "LATERAL-O": (16, 96, 84, 368, "v"),
-    "LATERAL-E": (660, 96, 84, 368, "v"),
-    **{f"TECHO-{n}": (110 + (n - 1) * 90 + 3, 96, 84, 368, "v") for n in range(1, 7)},
-}
+# Esquema en planta: el techo en 6 paños de oeste a este y los 4 laterales alrededor.
+LATERALES = {"norte": "LATERAL-N", "sur": "LATERAL-S", "oeste": "LATERAL-O", "este": "LATERAL-E"}
+TECHOS = [f"TECHO-{n}" for n in range(1, 7)]
 
 
-def _f(valor):
-    """Número con punto decimal (LANGUAGE_CODE es-cl escribiría coma, que no vale en SVG)."""
-    return f"{valor:.1f}"
-
-
-def _forma(codigo):
-    x, y, w, h, orientacion = _GEOMETRIA[codigo]
-    cx, cy = x + w / 2, y + h / 2
-    if orientacion == "h":
-        # Franja horizontal: ícono a la izquierda del texto, en una sola línea.
-        icono = (cx - 110, cy - 12)
-        textos = {"codigo": (cx - 80, cy - 3), "estado": (cx - 80, cy + 15), "anchor": "start"}
-    else:
-        icono = (cx - 12, cy - 54)
-        textos = {"codigo": (cx, cy), "estado": (cx, cy + 22), "estado2": (cx, cy + 40), "anchor": "middle"}
-    return {
-        "x": _f(x), "y": _f(y), "w": _f(w), "h": _f(h), "horizontal": orientacion == "h",
-        "icono_x": _f(icono[0]), "icono_y": _f(icono[1]),
-        "texto_anchor": textos["anchor"],
-        "codigo_x": _f(textos["codigo"][0]), "codigo_y": _f(textos["codigo"][1]),
-        "estado_x": _f(textos["estado"][0]), "estado_y": _f(textos["estado"][1]),
-        "estado2_y": _f(textos.get("estado2", (0, 0))[1]),
-    }
+def esquema(lista):
+    """Sectores ordenados según su lugar en la casa sombra (parciales/esquema_malla.html)."""
+    por_codigo = {s["codigo"]: s for s in lista}
+    return {**{lado: por_codigo.get(codigo) for lado, codigo in LATERALES.items()},
+            "techos": [por_codigo[c] for c in TECHOS if c in por_codigo]}
 
 
 def sectores(fecha):
-    """Los sectores de malla con sus imágenes, daños, estado y forma en el esquema."""
+    """Los sectores de malla con sus imágenes, daños y estado."""
     por_sector = {}
     if fecha is not None:
         for imagen in imagenes_de(fecha):
@@ -125,8 +101,6 @@ def sectores(fecha):
             "imagenes": imagenes, "danos": danos, "estado": estado_sector(imagenes, danos),
             "pendientes": sum(d.estado == DanoMalla.Estado.PENDIENTE for d in danos),
         }
-        if sector.codigo in _GEOMETRIA:
-            entrada["forma"] = _forma(sector.codigo)
         lista.append(entrada)
     return lista
 

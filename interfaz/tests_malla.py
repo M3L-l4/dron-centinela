@@ -152,3 +152,44 @@ class AccionesOperadorTests(BaseMalla):
         self.assertContains(self.sin_danos(fecha="2020-01-01"), "no existen")
         self.imagen.refresh_from_db()
         self.assertIsNone(self.imagen.revisada_en)
+
+
+class PantallaMallaTests(BaseMalla):
+    """Esquema en HTML y detalle del sector bajo el esquema."""
+
+    def pagina(self, **params):
+        return self.client.get(reverse("interfaz:malla"), {"fecha": FECHA.isoformat(), **params})
+
+    def test_esquema_ordena_los_sectores_como_la_casa_sombra(self):
+        esquema = rm.esquema(rm.sectores(FECHA))
+        self.assertEqual([esquema[l]["codigo"] for l in ("norte", "sur", "oeste", "este")],
+                         ["LATERAL-N", "LATERAL-S", "LATERAL-O", "LATERAL-E"])
+        self.assertEqual([t["codigo"] for t in esquema["techos"]], [f"TECHO-{n}" for n in range(1, 7)])
+
+    def test_sector_elegido_y_pendientes_en_el_esquema(self):
+        self.dano()
+        respuesta = self.pagina(sector="TECHO-3")
+        self.assertContains(respuesta, 'data-sector="TECHO-3" data-conservar-scroll', html=False)
+        self.assertContains(respuesta, "Inspeccionando", count=1)
+        self.assertContains(respuesta, '<span class="ct-sector-pend">1 pend.</span>', html=False)
+        self.assertContains(respuesta, 'id="detalle-sector"')
+
+    def test_paginador_recorre_las_fotos_del_sector(self):
+        segunda = self.foto(2)
+        primera = self.pagina(sector="TECHO-3")
+        self.assertEqual((primera.context["imagen"]["numero"], primera.context["imagen"]["total"]), (1, 2))
+        self.assertEqual(primera.context["imagen"]["url_anterior"], "")
+        self.assertIn(f"imagen={segunda.pk}", primera.context["imagen"]["url_siguiente"])
+        ultima = self.pagina(sector="TECHO-3", imagen=segunda.pk)
+        self.assertEqual(ultima.context["imagen"]["url_siguiente"], "")
+        self.assertContains(ultima, "Foto <b>2</b> de 2", html=False)
+
+    def test_lista_de_fotos_muestra_el_nombre_del_archivo(self):
+        Imagen.objects.filter(pk=self.imagen.pk).update(ruta_original="D:\\DCIM\\DJI_0001_D.JPG")
+        self.assertContains(self.pagina(sector="TECHO-3"), "DJI_0001_D.JPG")
+
+    def test_avisos_flotantes_se_pueden_cerrar(self):
+        respuesta = self.client.post(reverse("interfaz:malla_sin_danos"),
+                                     {"fecha": FECHA.isoformat(), "sector": "TECHO-3"}, follow=True)
+        self.assertContains(respuesta, 'class="ct-avisos"')
+        self.assertContains(respuesta, 'data-bs-dismiss="alert"')
