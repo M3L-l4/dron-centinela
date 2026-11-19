@@ -20,7 +20,8 @@ from .forms import CargaForm, DanoManualForm
 from .models import Carga, DanoMalla, Imagen, SectorMalla, Vuelo, Zona
 from .servicios.registro import registrar_vuelo
 
-# Las pantallas leen los ResultadoHilera de la última jornada procesada (resultados.py).
+# Las pantallas leen los ResultadoHilera de una jornada procesada (resultados.py): la última, o la
+# elegida en el selector de vuelo de Inicio y Zonas (?fecha=AAAA-MM-DD).
 # Mientras no haya ninguna, muestran los datos de ejemplo de datos_demo.py si
 # settings.USAR_DATOS_DEMO es True; si es False, quedan vacías (solo datos reales).
 
@@ -35,13 +36,15 @@ HILERAS_POR_ZONA = 6
 SIN_ESTADO = {"texto": "Sin vuelo", "tono": "neutral"}
 
 
-def _datos():
-    """Datos de las pantallas: la última jornada procesada; si no hay, los de ejemplo
-    (USAR_DATOS_DEMO) o una jornada vacía."""
-    real = resultados.jornada()
+def _datos(fecha=None):
+    """Datos de las pantallas: la jornada procesada de `fecha` (la última si no se indica); si no hay
+    ninguna, los de ejemplo (USAR_DATOS_DEMO) o una jornada vacía."""
+    real = resultados.jornada(fecha)
     if real is None and settings.USAR_DATOS_DEMO:
+        alertas_demo = sum(len(z["alertas"]) for z in demo.ZONAS)
         return {
             "real": False, "demo": True, "zonas": demo.ZONAS, "vuelo": demo.VUELO_ACTUAL,
+            "fechas": [{"fecha": demo.VUELO_ACTUAL, "alertas": alertas_demo}],
             "tipo_vuelo": demo.TIPO_VUELO_ACTUAL,
             "comparacion": demo.COMPARACION_VUELO_ANTERIOR, "ultimos": demo.ULTIMOS_ANALISIS, "malla": demo.MALLA,
             "historial": demo.HISTORIAL_ANOMALIAS, "detalle": demo.DETALLE_HILERAS,
@@ -49,9 +52,57 @@ def _datos():
         }
     real = real or resultados.vacia()
     return {
-        "real": True, "demo": False, "zonas": real["zonas"], "vuelo": real["fecha"], "tipo_vuelo": "interior",
+        "real": True, "demo": False, "zonas": real["zonas"], "vuelo": real["fecha"], "fechas": real["fechas"],
+        "tipo_vuelo": "interior",
         "comparacion": real["comparacion"], "ultimos": real["ultimos"], "malla": real["malla"],
         "historial": real["historial"], "detalle": real["detalle"], "detalle_total": real["detalle_total"],
+    }
+
+
+def _vuelo_pedido(request):
+    """Fecha del parámetro ?fecha=AAAA-MM-DD, o None si no viene o no es una fecha válida."""
+    try:
+        return date.fromisoformat(request.GET.get("fecha", ""))
+    except ValueError:
+        return None
+
+
+def _menu_fechas(texto, fechas, actual, url, detalle=None):
+    """Menú desplegable de fechas (parciales/selector_vuelo.html). `url(fecha)` arma el enlace de cada opción y
+    `detalle(opcion)` devuelve (texto, tono) o None."""
+    if not fechas:
+        return None
+    opciones = []
+    for i, opcion in enumerate(fechas):
+        fecha = opcion["fecha"] if isinstance(opcion, dict) else opcion
+        extra = detalle(opcion) if detalle else None
+        opciones.append({"fecha": fecha, "url": url(fecha), "actual": fecha == actual, "ultimo": i == 0,
+                         "detalle": extra[0] if extra else "", "tono": extra[1] if extra else ""})
+    return {"texto": texto, "actual": f"{texto} del {formato_fecha(actual, 'd b Y')}" if actual else texto,
+            "opciones": opciones}
+
+
+def _detalle_alertas(opcion):
+    if opcion["alertas"] is None:
+        return "Sin clasificar", "sin"
+    if opcion["alertas"] == 0:
+        return "Sin alertas", "ok"
+    return f"{opcion['alertas']} alerta{'s' if opcion['alertas'] != 1 else ''}", "warn"
+
+
+def _contexto_vuelo(request, datos, zona=None):
+    """Selector de vuelo de Inicio y Zonas: opciones, fecha a conservar en los enlaces y aviso si la
+    fecha pedida no tuvo vuelo interior procesado (en ese caso se muestra el último)."""
+    pedida = _vuelo_pedido(request)
+    elegida = pedida is not None and pedida == datos["vuelo"]
+
+    def url(fecha):
+        return "?" + urlencode({**({"zona": zona} if zona else {}), "fecha": fecha.isoformat()})
+
+    return {
+        "menu_vuelo": _menu_fechas("Vuelo", datos["fechas"], datos["vuelo"], url, _detalle_alertas),
+        "fecha_param": datos["vuelo"].isoformat() if elegida else "",
+        "aviso_sin_vuelo": pedida if pedida is not None and not elegida else None,
     }
 
 
@@ -133,26 +184,10 @@ def _zona(codigo, datos):
 
 
 def _mapa(seleccionada, datos):
-    """Posiciones (en unidades del SVG) de cada zona e hilera del mapa."""
+    """Zonas del mapa con el nivel de cada hilera. Las zonas A forman el tramo norte y las B el sur."""
     zonas = []
     for zona in datos["zonas"]:
-        lado_a = zona["codigo"].startswith("A")
-        indice = int(zona["codigo"][-1]) - 1
-        x0 = 20 + indice * 173.5
-        y_hilera = 64.0 if lado_a else 395.0
-        hileras = []
-        for j, hilera in enumerate(_hileras(zona)):
-            x = x0 + j * 26.25
-            cx, cy = x + 10.1, y_hilera + 139.5
-            hileras.append({
-                **hilera,
-                "x": f"{x:.1f}",
-                "cx": f"{cx:.1f}",
-                "cy": f"{cy:.1f}",
-                "triangulo": f"M{cx:.1f} {cy - 11:.1f} {cx + 11:.1f} {cy + 8.5:.1f}H{cx - 11:.1f}Z",
-                "marca_warn": f"M{cx:.1f} {cy - 3.5:.1f}v5.500M{cx:.1f} {cy + 5.5:.1f}v.01",
-                "marca_danger": f"M{cx:.1f} {cy - 5.5:.1f}v6.500M{cx:.1f} {cy + 4.8:.1f}v.01",
-            })
+        hileras = _hileras(zona)
         zonas.append({
             "codigo": zona["codigo"],
             "nivel": _nivel_zona(zona),
@@ -160,12 +195,7 @@ def _mapa(seleccionada, datos):
             "hileras": hileras,
             "primera": hileras[0]["numero"],
             "ultima": hileras[-1]["numero"],
-            "x": f"{x0:.1f}",
-            "x_sub": f"{x0 + 151.5:.1f}",
-            "y_etiqueta": "50.0" if lado_a else "702.0",
-            "y_hilera": f"{y_hilera:.1f}",
-            "sel_x": f"{x0 - 8:.1f}",
-            "sel_y": "26.0" if lado_a else "387.0",
+            "tramo": "norte" if zona["codigo"].startswith("A") else "sur",
         })
     return zonas
 
@@ -183,7 +213,7 @@ def _alertas(datos):
 # Pantallas
 
 def inicio(request):
-    datos = _datos()
+    datos = _datos(_vuelo_pedido(request))
     alertas = _alertas(datos)
     # Cada hilera cruza la casa: su tramo norte está en una zona A y el sur
     # en la zona B del mismo número. Una hilera vale lo que su peor tramo
@@ -221,20 +251,25 @@ def inicio(request):
         "malla": datos["malla"],
         # Estado real del último vuelo exterior procesado; si no hay, la tarjeta usa "malla" (ejemplo).
         "malla_revision": rm.resumen(),
+        **_contexto_vuelo(request, datos),
     })
 
 
 def zonas(request):
-    datos = _datos()
+    datos = _datos(_vuelo_pedido(request))
     zona = (_zona(request.GET.get("zona", ""), datos) or _zona(demo.ZONA_INICIAL, datos)
             or (_zona(datos["zonas"][0]["codigo"], datos) if datos["zonas"] else None))
-    contexto = {"seccion": "zonas", "zona": zona, "datos_demo": datos["demo"]}
+    contexto = {"seccion": "zonas", "zona": zona, "datos_demo": datos["demo"],
+                **_contexto_vuelo(request, datos, zona["codigo"] if zona else None)}
     if request.GET.get("parcial"):
         return render(request, "interfaz/parciales/panel_zona.html", contexto)
+    mapa = _mapa(zona["codigo"] if zona else None, datos)
     contexto.update({
         "casa_sombra": demo.CASA_SOMBRA,
         "vuelo": datos["vuelo"],
-        "mapa": _mapa(zona["codigo"] if zona else None, datos),
+        "mapa": mapa,
+        "mapa_norte": [z for z in mapa if z["tramo"] == "norte"],
+        "mapa_sur": [z for z in mapa if z["tramo"] == "sur"],
     })
     return render(request, "interfaz/zonas.html", contexto)
 
@@ -415,6 +450,12 @@ def malla(request):
                  for n, i in enumerate(sector["imagenes"], start=1)]
         elegida = next((f for f in fotos if str(f["id"]) == request.GET.get("imagen")), fotos[0])
         imagen = rm.foto(elegida["obj"], elegida["numero"])
+        # Anterior y siguiente para recorrer las fotos del sector desde el visor.
+        indice = elegida["numero"] - 1
+        imagen["total"] = len(fotos)
+        imagen["url_anterior"] = _url_malla(fecha, sector["codigo"], fotos[indice - 1]["id"]) if indice > 0 else ""
+        imagen["url_siguiente"] = (_url_malla(fecha, sector["codigo"], fotos[indice + 1]["id"])
+                                   if indice + 1 < len(fotos) else "")
         if request.GET.get("comparar"):
             anterior = rm.anterior(elegida["obj"])
             previa = rm.foto(anterior) if anterior else None
@@ -429,20 +470,24 @@ def malla(request):
         "casa_sombra": demo.CASA_SOMBRA,
         "fechas": fechas,
         "fecha": fecha,
+        "menu_vuelo": _menu_fechas("Vuelo exterior", fechas, fecha, lambda f: _url_malla(f)),
         "datos_demo": bool(fecha) and rm.es_demo(fecha),
         "sectores": sectores,
+        "esquema": rm.esquema(sectores),
+        "resumen": rm.resumen(fecha) if fecha else None,
         "sector": sector,
         "fotos": fotos,
         "imagen": imagen,
         "comparar": bool(request.GET.get("comparar")) and imagen is not None,
         "previa": previa,
         "detecciones": detecciones,
+        "detecciones_pendientes": sum(d["pendiente"] for d in detecciones),
+        "detecciones_resueltas": sum(not d["pendiente"] for d in detecciones),
         "form": DanoManualForm(),
         "severidades": DanoMalla.Severidad.choices,
         "url_comparar": _url_malla(fecha, sector["codigo"] if sector else None, imagen["id"] if imagen else None,
                                    comparar=True),
         "url_sin_comparar": _url_malla(fecha, sector["codigo"] if sector else None, imagen["id"] if imagen else None),
-        "viewbox": f"0 0 {rm.ANCHO_SVG} {rm.ALTO_SVG}",
     })
 
 

@@ -1,6 +1,6 @@
-<p class="ct-caption">Zona seleccionada</p>
-<div class="ct-card-head mb-1">
-  <h2 class="ct-page-title">Zona {{ zona.codigo }}</h2>
+<p class="ct-section-label">Inspección focalizada</p>
+<div class="ct-panel-head mt-1">
+  <h2 class="ct-panel-title">Zona {{ zona.codigo }}</h2>
   {% include "interfaz/parciales/badge.html" with nivel=zona.nivel %}
 </div>
 <p class="ct-muted mb-3">Hileras {{ zona.primera }} a {{ zona.ultima }} · {{ zona.tramo }}</p>
@@ -20,11 +20,11 @@
   {% endif %}
 </dl>
 {% if zona.real %}<p class="ct-caption mt-2">Los hallazgos son posibles causas por revisar en terreno, no diagnósticos.</p>{% endif %}
-<p class="ct-label" style="margin:var(--space-3) 0 var(--space-2)">Hileras de la zona</p>
+<p class="ct-section-label" style="margin:var(--space-4) 0 var(--space-2)">Hileras de la zona</p>
 <div class="ct-chips">
   {% for h in zona.hileras %}<span class="ct-chip{% if h.nivel != 'ok' %} ct-chip--{{ h.nivel }}{% endif %}"{% if h.nivel == 'sin' %} title="Sin clasificar"{% endif %}>{{ h.numero }}</span>{% endfor %}
 </div>
-<div style="margin-top:auto;display:flex;flex-direction:column;gap:var(--space-3)">
-  <button type="button" class="btn btn-primary ct-btn w-100">Ver imágenes de la zona</button>
-  <button type="button" class="btn btn-outline-primary ct-btn w-100">Comparar con vuelo anterior</button>
+<div class="ct-panel-acciones">
+  <button type="button" class="btn btn-primary ct-btn w-100"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 17 5-5 4 4 3-3 4.5 4.5"/></svg>Ver imágenes de la zona</button>
+  <button type="button" class="btn btn-outline-primary ct-btn w-100"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="7" height="15" rx="1.5"/><rect x="13.5" y="4.5" width="7" height="15" rx="1.5"/></svg>Comparar con vuelo anterior</button>
 </div>
