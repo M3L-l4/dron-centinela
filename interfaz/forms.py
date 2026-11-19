@@ -64,7 +64,8 @@ class CargaForm(forms.Form):
         initial=Carga.Tipo.INTERIOR,
         widget=forms.RadioSelect,
     )
-    # Vuelo interior: zona obligatoria e hilera opcional. Vuelo exterior: sector.
+    # Vuelo interior: zona e hilera obligatorias (el análisis toma la franja central de cada foto como la
+    # hilera de la carga; sin hilera no se puede clasificar). Vuelo exterior: sector.
     # La obligatoriedad depende del tipo, por eso se valida en clean().
     zona = forms.ModelChoiceField(
         label="Zona",
@@ -77,7 +78,7 @@ class CargaForm(forms.Form):
         label="Hilera",
         queryset=Hilera.objects.select_related("zona"),
         required=False,
-        empty_label="Todas las hileras de la zona",
+        empty_label="Elige una hilera",
         widget=SelectHilera(attrs={"class": "form-select ct-select-hilera"}),
     )
     sector = forms.ModelChoiceField(
@@ -116,6 +117,8 @@ class CargaForm(forms.Form):
         if tipo == Carga.Tipo.INTERIOR:
             if not zona and "zona" not in self.errors:
                 self.add_error("zona", "Elige la zona del vuelo.")
+            elif not hilera and "hilera" not in self.errors:
+                self.add_error("hilera", "Elige la hilera del vuelo.")
             elif hilera and zona and hilera.zona_id != zona.pk:
                 self.add_error("hilera", f"La hilera {hilera.numero} no pertenece a la zona {zona}.")
             if sector:

@@ -193,7 +193,7 @@ class CargasTests(TestCase):
 
     def subir(self, *archivos, fecha="2026-10-12", tipo="interior", ubicacion=None, **extra):
         if ubicacion is None:
-            ubicacion = {"zona": self.b3.pk} if tipo == "interior" else {"sector": self.techo3.pk}
+            ubicacion = {"zona": self.b3.pk, "hilera": self.h15_s.pk} if tipo == "interior" else {"sector": self.techo3.pk}
         return self.client.post(
             reverse("interfaz:cargas"),
             {"fecha_vuelo": fecha, "tipo": tipo, "imagenes": list(archivos), **ubicacion},
@@ -221,14 +221,12 @@ class CargasTests(TestCase):
         self.assertEqual(carga.vuelo.estado, "PENDIENTE")
         self.assertContains(tabla, "Mostrando 6 de 21 cargas.")
 
-    def test_interior_con_zona_y_sin_hilera(self):
-        respuesta = self.subir(SimpleUploadedFile("a.jpg", JPG))
-        self.assertRedirects(respuesta, reverse("interfaz:cargas"))
-        carga = Carga.objects.get()
-        self.assertEqual((carga.zona, carga.hilera, carga.sector), (self.b3, None, None))
-        self.assertTrue(carga.carpeta.endswith("-interior-B-3-todas"))
-        self.assertTrue((Path(self.media) / carga.carpeta / "a.jpg").exists())
-        self.assertContains(self.client.get(reverse("interfaz:cargas")), "<td>B-3 · Todas</td>")
+    def test_interior_exige_hilera(self):
+        # Sin hilera el análisis no puede clasificar la carga (ver forms.CargaForm), así que el formulario la exige.
+        respuesta = self.subir(SimpleUploadedFile("a.jpg", JPG), ubicacion={"zona": self.b3.pk})
+        self.assertContains(respuesta, "Elige la hilera del vuelo.")
+        self.assertContains(respuesta, "form-select ct-select-hilera is-invalid")
+        self.assertFalse(Carga.objects.exists())
 
     def test_interior_con_zona_e_hilera(self):
         respuesta = self.subir(SimpleUploadedFile("a.jpg", JPG), ubicacion={"zona": self.b3.pk, "hilera": self.h15_s.pk})
@@ -272,7 +270,8 @@ class CargasTests(TestCase):
 
     def test_selectores_leen_de_la_base_de_datos(self):
         respuesta = self.client.get(reverse("interfaz:cargas"))
-        self.assertContains(respuesta, "Todas las hileras de la zona")
+        self.assertContains(respuesta, "Elige una hilera")
+        self.assertNotContains(respuesta, "Todas las hileras de la zona")
         self.assertContains(respuesta, f'<option value="{self.h15_s.pk}" data-zona="{self.b3.pk}">Hilera 15</option>', html=True)
         self.assertContains(respuesta, f'<option value="{self.techo3.pk}">TECHO-3</option>', html=True)
         self.assertNotContains(respuesta, "cargar_demo")

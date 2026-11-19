@@ -17,7 +17,7 @@ from procesamiento import sintetico
 from procesamiento.malla import Deteccion
 
 from .management.commands.generar_vuelo_sintetico import ESTRES, MANCHAS, generar
-from .models import Carga, DanoMalla, Imagen, ResultadoHilera, Vuelo, Zona
+from .models import Carga, DanoMalla, Hilera, Imagen, ResultadoHilera, Vuelo, Zona
 from .tests import JPG, TIF, cargar_demo
 
 MUESTRA = Path(__file__).resolve().parent.parent / "datos_muestra"
@@ -50,16 +50,17 @@ class MediaTemporal(TestCase):
 class RegistroVueloTests(MediaTemporal):
     def test_carga_web_crea_vuelo_pendiente_con_imagenes_por_disparo(self):
         b3 = Zona.objects.get(nombre="B-3")
+        h15 = Hilera.objects.get(zona=b3, numero=15)
         archivos = [SimpleUploadedFile(n, JPG if n.endswith("JPG") else TIF) for n in nombres_dji(1) + nombres_dji(2)]
-        self.client.post(reverse("interfaz:cargas"),
-                         {"fecha_vuelo": "2026-10-10", "tipo": "interior", "zona": b3.pk, "imagenes": archivos})
+        self.client.post(reverse("interfaz:cargas"), {"fecha_vuelo": "2026-10-10", "tipo": "interior", "zona": b3.pk,
+                                                      "hilera": h15.pk, "imagenes": archivos})
         vuelo = Carga.objects.get().vuelo
         self.assertEqual((vuelo.estado, vuelo.tipo, vuelo.fecha), ("PENDIENTE", "INTERIOR", date(2026, 10, 10)))
         self.assertEqual(vuelo.imagenes.count(), 12)
         self.assertEqual(vuelo.n_disparos, 2)
         self.assertEqual(set(vuelo.imagenes.filter(num_disparo=1).values_list("banda", flat=True)),
                          {"RGB", "F", "G", "R", "RE", "NIR"})
-        self.assertTrue(all(i.zona == b3 and i.hilera is None for i in vuelo.imagenes.all()))
+        self.assertTrue(all(i.zona == b3 and i.hilera == h15 for i in vuelo.imagenes.all()))
         # La tabla cuenta disparos, no archivos.
         tabla = self.client.get(reverse("interfaz:cargas"))
         self.assertContains(tabla, '<td class="num">2</td>', html=True)
@@ -67,8 +68,9 @@ class RegistroVueloTests(MediaTemporal):
 
     def test_archivos_sin_nombre_dji_terminan_en_error_legible(self):
         b3 = Zona.objects.get(nombre="B-3")
-        self.client.post(reverse("interfaz:cargas"), {"fecha_vuelo": "2026-10-10", "tipo": "interior",
-                                                       "zona": b3.pk, "imagenes": [SimpleUploadedFile("a.jpg", JPG)]})
+        self.client.post(reverse("interfaz:cargas"), {"fecha_vuelo": "2026-10-10", "tipo": "interior", "zona": b3.pk,
+                                                       "hilera": Hilera.objects.get(zona=b3, numero=15).pk,
+                                                       "imagenes": [SimpleUploadedFile("a.jpg", JPG)]})
         self.procesar()
         vuelo = Vuelo.objects.get()
         self.assertEqual(vuelo.estado, "ERROR")

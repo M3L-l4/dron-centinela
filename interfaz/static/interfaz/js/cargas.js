@@ -16,7 +16,6 @@
   var zona = form.elements.zona;
   var hilera = form.elements.hilera;
   var sector = form.elements.sector;
-  var notaHilera = document.getElementById("nota-hilera");
   var modalEl = document.getElementById("modal-confirmar");
   var modal = modalEl && window.bootstrap ? bootstrap.Modal.getOrCreateInstance(modalEl) : null;
   var hayZonas = form.dataset.hayZonas === "1";
@@ -105,7 +104,7 @@
 
   function faltanDatos() {
     if (!hayZonas || !fecha.value) return true;
-    return tipoActual() === "interior" ? !zona.value : !sector.value;
+    return tipoActual() === "interior" ? !zona.value || !hilera.value : !sector.value;
   }
 
   function actualizar() {
@@ -146,7 +145,6 @@
       aceptados.length + (aceptados.length === 1 ? " imagen lista" : " imágenes listas") + " · " + tamano(total) +
       (rechazados ? " · " + rechazados + (rechazados === 1 ? " rechazada (no se subirá)" : " rechazadas (no se subirán)") : "");
     bloqueLista.hidden = archivos.length === 0;
-    notaHilera.hidden = tipoActual() !== "interior" || !!hilera.value;
     subir.disabled = enviando || aceptados.length === 0 || faltanDatos();
   }
 
@@ -270,7 +268,7 @@
       filaResumen("Fecha del vuelo", partes.length === 3 ? partes[2] + "/" + partes[1] + "/" + partes[0] : fecha.value),
       filaResumen("Tipo de vuelo", tipo ? tipo.parentNode.textContent.trim() : ""),
       tipoActual() === "interior"
-        ? filaResumen("Zona / Hilera", textoOpcion(zona) + " · " + (hilera.value ? textoOpcion(hilera) : "Todas (asignación pendiente)"))
+        ? filaResumen("Zona / Hilera", textoOpcion(zona) + " · " + textoOpcion(hilera))
         : filaResumen("Sector de malla", textoOpcion(sector)),
       filaResumen("Imágenes", aceptados.length + " · " + tamano(aceptados.reduce(function (s, a) { return s + a.file.size; }, 0)))
     );
