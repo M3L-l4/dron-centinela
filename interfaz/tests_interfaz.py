@@ -218,3 +218,79 @@ class DatosDemoTests(TestCase):
                 self.assertIs(importlib.reload(ajustes).USAR_DATOS_DEMO, True)
         finally:
             importlib.reload(ajustes)
+
+
+class SelectorVueloTests(JornadaFicticia):
+    """Selector de vuelo de Inicio y Zonas: solo fechas con vuelo; la fecha elegida cambia los datos."""
+
+    def setUp(self):
+        super().setUp()
+        self.antiguo = self.vuelo("A-1", fecha=date(2026, 10, 5))
+        self.resultado(self.antiguo, 1, "ROJO")
+        self.resultado(self.antiguo, 2, "AMARILLO")
+        self.reciente = self.vuelo("A-1", fecha=date(2026, 10, 12))
+        self.resultado(self.reciente, 1, "VERDE")
+        self.resultado(self.reciente, 2, "AMARILLO")
+
+    def test_por_defecto_muestra_el_ultimo_vuelo_y_lista_solo_fechas_con_vuelo(self):
+        inicio = self.client.get(reverse("interfaz:inicio"))
+        self.assertEqual(inicio.context["vuelo"], date(2026, 10, 12))
+        menu = inicio.context["menu_vuelo"]
+        self.assertEqual(menu["actual"], "Vuelo del 12 oct 2026")
+        self.assertEqual([(o["fecha"], o["detalle"], o["actual"], o["ultimo"]) for o in menu["opciones"]],
+                         [(date(2026, 10, 12), "1 alerta", True, True), (date(2026, 10, 5), "2 alertas", False, False)])
+        self.assertContains(inicio, 'id="selector-vuelo"')
+        self.assertContains(inicio, 'href="?fecha=2026-10-05"')
+        self.assertEqual(inicio.context["fecha_param"], "")
+
+    def test_vuelo_elegido(self):
+        inicio = self.client.get(reverse("interfaz:inicio"), {"fecha": "2026-10-05"})
+        self.assertEqual(inicio.context["vuelo"], date(2026, 10, 5))
+        self.assertEqual(len(inicio.context["alertas"]), 2)
+        self.assertIn("Primera jornada procesada", inicio.context["comparacion"])
+        self.assertContains(inicio, 'href="?fecha=2026-10-05" aria-current="true"', html=False)
+        self.assertContains(inicio, "?zona=A-1&amp;fecha=2026-10-05")
+        self.assertNotContains(inicio, 'id="aviso-sin-vuelo"')
+        # El vuelo más reciente se compara con el anterior a él.
+        reciente = self.client.get(reverse("interfaz:inicio"), {"fecha": "2026-10-12"})
+        self.assertIn("Desde el vuelo del 05/10", reciente.context["comparacion"])
+
+    def test_fecha_sin_vuelo_avisa_y_muestra_el_ultimo(self):
+        inicio = self.client.get(reverse("interfaz:inicio"), {"fecha": "2026-10-08"})
+        self.assertEqual(inicio.context["vuelo"], date(2026, 10, 12))
+        self.assertContains(inicio, "No se realizó un vuelo interior el 08 oct 2026")
+        self.assertEqual(inicio.context["fecha_param"], "")
+
+    def test_fecha_invalida_se_ignora(self):
+        inicio = self.client.get(reverse("interfaz:inicio"), {"fecha": "ayer"})
+        self.assertEqual(inicio.context["vuelo"], date(2026, 10, 12))
+        self.assertNotContains(inicio, 'id="aviso-sin-vuelo"')
+
+    def test_zonas_conserva_el_vuelo_elegido(self):
+        zonas = self.client.get(reverse("interfaz:zonas"), {"zona": "A-1", "fecha": "2026-10-05"})
+        self.assertEqual(zonas.context["zona"]["nivel"], "danger")
+        self.assertContains(zonas, 'data-fecha="2026-10-05"')
+        self.assertContains(zonas, 'href="?zona=A-2&amp;fecha=2026-10-05"')
+        self.assertContains(zonas, 'href="?zona=A-1&amp;fecha=2026-10-12"')
+        panel = self.client.get(reverse("interfaz:zonas"), {"zona": "A-1", "fecha": "2026-10-12", "parcial": "1"})
+        self.assertEqual(panel.context["zona"]["nivel"], "warn")
+
+    def test_datos_de_ejemplo_tienen_un_solo_vuelo(self):
+        ResultadoHilera.objects.all().delete()
+        Vuelo.objects.all().delete()
+        inicio = self.client.get(reverse("interfaz:inicio"))
+        self.assertEqual([o["fecha"] for o in inicio.context["menu_vuelo"]["opciones"]], [date(2026, 10, 12)])
+
+    def test_malla_usa_el_mismo_selector(self):
+        from django.core.management import call_command
+        call_command("cargar_demo_malla", stdout=__import__("io").StringIO())
+        malla = self.client.get(reverse("interfaz:malla"))
+        self.assertTrue(malla.context["menu_vuelo"]["actual"].startswith("Vuelo exterior del "))
+        self.assertContains(malla, 'id="selector-vuelo-menu"')
+
+    def test_los_comentarios_de_plantilla_no_se_ven(self):
+        for nombre in ("inicio", "zonas", "malla", "reportes", "cargas"):
+            with self.subTest(nombre):
+                respuesta = self.client.get(reverse(f"interfaz:{nombre}"))
+                self.assertNotContains(respuesta, "{#")
+                self.assertNotContains(respuesta, "{% comment")

@@ -1,0 +1,19 @@
+{% comment %}Selector de vuelo (Inicio, Zonas y Malla): menú desplegable de Bootstrap que solo lista las fechas
+con vuelo procesado. Cada opción es un enlace; las arma views._menu_fechas.{% endcomment %}
+{% if menu_vuelo %}
+<div class="dropdown ct-topbar-actions ct-fechas">
+  <button type="button" class="ct-input ct-fechas-btn" id="selector-vuelo" data-bs-toggle="dropdown" data-bs-offset="0,6" aria-expanded="false"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17"/><path d="M8 3v4"/><path d="M16 3v4"/></svg><span class="ct-fechas-texto">{{ menu_vuelo.actual }}</span><svg class="ct-icon ct-fechas-flecha" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+  <ul class="dropdown-menu dropdown-menu-end ct-menu" id="selector-vuelo-menu" aria-labelledby="selector-vuelo">
+    <li><p class="ct-menu-head">Vuelos procesados · {{ menu_vuelo.opciones|length }}</p></li>
+    {% for o in menu_vuelo.opciones %}
+    <li><a class="dropdown-item ct-menu-item{% if o.actual %} active{% endif %}" href="{{ o.url }}"{% if o.actual %} aria-current="true"{% endif %}>
+      <span class="ct-menu-fecha">{{ o.fecha|date:"d b Y" }}{% if o.ultimo %}<span class="ct-menu-tag">Último</span>{% endif %}</span>
+      {% if o.detalle %}<span class="ct-menu-detalle"><i class="ct-dot ct-dot--{{ o.tono }}" aria-hidden="true"></i>{{ o.detalle }}</span>{% endif %}
+      <svg class="ct-icon ct-menu-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.500 4.500L19 7.500"/></svg>
+    </a></li>
+    {% endfor %}
+  </ul>
+</div>
+{% else %}
+<div class="ct-topbar-actions"><div class="ct-input ct-input--vacio" aria-disabled="true"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17"/><path d="M8 3v4"/><path d="M16 3v4"/></svg><span>Sin vuelos procesados</span></div></div>
+{% endif %}

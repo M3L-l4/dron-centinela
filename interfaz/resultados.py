@@ -1,4 +1,4 @@
-"""Datos de las pantallas a partir de los ResultadoHilera de la última jornada procesada.
+"""Datos de las pantallas a partir de los ResultadoHilera de una jornada procesada (por defecto, la última).
 
 Devuelve las mismas estructuras que datos_demo.py, para que las plantillas no cambien.
 Si todavía no hay ningún vuelo interior procesado, `jornada()` devuelve None y las vistas
@@ -194,20 +194,24 @@ def _estado_zona(zona, fecha, clasificadas):
     return {"texto": texto, "tono": tono}
 
 
-def jornada():
-    """Datos de la última jornada procesada, o None si no hay ninguna."""
+def jornada(fecha=None):
+    """Datos de la jornada procesada de `fecha` (la última si no se indica o no tiene vuelos), o None si no hay
+    ninguna. La comparación es siempre contra la jornada inmediatamente anterior a la elegida."""
     fechas = fechas_jornadas()
     if not fechas:
         return None
-    fecha = fechas[0]
+    if fecha not in fechas:
+        fecha = fechas[0]
+    hasta_elegida = fechas[fechas.index(fecha):]  # la elegida y las anteriores, de la más reciente a la más antigua
     actuales = resultados_de(fecha)
-    previos = {r.hilera_id: r for r in resultados_de(fechas[1])} if len(fechas) > 1 else {}
+    previos = {r.hilera_id: r for r in resultados_de(hasta_elegida[1])} if len(hasta_elegida) > 1 else {}
     zonas = _zonas(fecha, actuales, previos)
     return {
         "fecha": fecha,
-        "anterior": fechas[1] if len(fechas) > 1 else None,
+        "fechas": vuelos_con_alertas(fechas),
+        "anterior": hasta_elegida[1] if len(hasta_elegida) > 1 else None,
         "zonas": zonas,
-        "comparacion": _comparacion(actuales, previos, fechas),
+        "comparacion": _comparacion(actuales, previos, hasta_elegida),
         "ultimos": [z["codigo"] for z in zonas if z["niveles"]][:5],
         "malla": _malla(),
         "historial": _historial(fechas),
@@ -216,10 +220,22 @@ def jornada():
     }
 
 
+def vuelos_con_alertas(fechas):
+    """Opciones del selector de vuelo: cada jornada procesada con sus hileras en alerta (None si no se clasificó
+    ninguna hilera)."""
+    opciones = []
+    for fecha in fechas:
+        niveles = [nivel(r) for r in resultados_de(fecha)]
+        clasificada = any(n != "sin" for n in niveles)
+        opciones.append({"fecha": fecha,
+                         "alertas": sum(n in ("warn", "danger") for n in niveles) if clasificada else None})
+    return opciones
+
+
 def vacia():
     """Jornada sin resultados: la usan las pantallas con USAR_DATOS_DEMO = False y ningún vuelo procesado."""
     return {
-        "fecha": None, "anterior": None, "zonas": _zonas(None, [], {}),
+        "fecha": None, "fechas": [], "anterior": None, "zonas": _zonas(None, [], {}),
         "comparacion": "Todavía no hay vuelos interiores procesados.", "ultimos": [], "malla": _malla(),
         "historial": [], "detalle": [], "detalle_total": 0,
     }

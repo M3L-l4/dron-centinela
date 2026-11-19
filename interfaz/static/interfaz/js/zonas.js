@@ -13,8 +13,18 @@
     });
   }
 
+  // Fecha del vuelo elegido en el selector (vacía = último vuelo); se conserva al cambiar de zona.
+  var fecha = mapa.dataset.fecha;
+  var menuVuelo = document.getElementById("selector-vuelo-menu");
+
   function elegir(codigo) {
-    var url = "?zona=" + encodeURIComponent(codigo);
+    var url = "?zona=" + encodeURIComponent(codigo) + (fecha ? "&fecha=" + encodeURIComponent(fecha) : "");
+    // Las opciones del selector de vuelo conservan la zona elegida.
+    if (menuVuelo) menuVuelo.querySelectorAll("a[href]").forEach(function (a) {
+      var destino = new URL(a.href);
+      destino.searchParams.set("zona", codigo);
+      a.href = destino.pathname + destino.search;
+    });
     marcar(codigo);
     fetch(url + "&parcial=1", { headers: { "X-Requested-With": "XMLHttpRequest" } })
       .then(function (r) {
