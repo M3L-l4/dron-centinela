@@ -82,3 +82,20 @@ lado = 640
 
 [proceso]
 intervalo_segundos = 60
+
+[malla]
+# Detector de roturas sin entrenamiento (procesamiento/malla.py). Todo PROVISIONAL: ajustado con
+# 23 fotos de celular de nov. 2026; recalibrar con `python manage.py evaluar_malla`.
+lado_analisis = 800          # px del lado mayor con que se analiza la foto
+sigma_trama = 2.0            # px; difumina la trama fina de la malla
+ventana_fondo = 0.25         # fracción del lado mayor; mediana que estima el tono de la malla
+z_segmentar = 3.5            # contraste (MAD) para recortar la mancha oscura
+z_rotura = 7.0               # contraste medio mínimo para reportarla como rotura
+area_min = 0.0006            # fracción de la foto; más chico es ruido o un hilo
+area_max = 0.12              # fracción de la foto; más grande suele ser sombra o fondo
+grosor_min = 0.010           # fracción del lado mayor; más delgado es un hilo suelto
+costura_alargado = 3.0       # largo/ancho mínimo de una puntada
+costura_angulo = 15          # grados de tolerancia para "misma orientación y mismo eje"
+costura_separacion = 4.0     # distancia máxima entre puntadas, en largos de puntada
+area_moderada = 0.005        # fracción de la foto desde la que se sugiere MODERADA
+area_grave = 0.02            # fracción de la foto desde la que se sugiere GRAVE

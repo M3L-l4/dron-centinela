@@ -132,10 +132,22 @@ el ER. **Carga**, que ya existía, no cambió ningún campo.
     calculan índices: se crea el `ResultadoHilera` sin nivel con el motivo «Fotos no capturadas con
     el dron…». En una jornada, el resultado de un vuelo del dron gana al de fotos comunes de la misma
     hilera, y un día solo con fotos comunes no cuenta como jornada anterior.
-11. **Malla.** `procesamiento/malla.py::detectar_roturas` es solo un contrato y devuelve `[]`. En
-    vuelos EXTERIOR, `procesar_vuelos` la invoca para cada RGB y guarda cada detección como
-    `DanoMalla` AUTOMATICO PENDIENTE. Al reprocesar solo se reemplazan esas; las MANUAL y las
-    revisadas se conservan.
+11. **Malla [FAB-GABOR, NET-MRCNN].** `procesamiento/malla.py::detectar_roturas` es un detector sin
+    entrenamiento: la malla sana es una trama fina de tono parejo y una rotura abre un hueco más
+    oscuro. Difumina la trama, estima el tono de la malla con una mediana amplia, calcula un
+    contraste robusto (MAD) y segmenta lo más oscuro. Descarta lo chico o muy grande, los hilos
+    sueltos, lo que toca el borde y las puntadas de una costura (trazos alargados que siguen a otro
+    sobre su mismo eje). Reporta las manchas con contraste medio ≥ `z_rotura`, con severidad por
+    área relativa. En vuelos EXTERIOR se guarda cada detección como `DanoMalla` AUTOMATICO
+    PENDIENTE; al reprocesar (`procesar_vuelos --reprocesar-malla`) solo se reemplazan esas y no se
+    repite lo que el operador ya marcó, confirmó o descartó. `evaluar_malla` mide aciertos, roturas
+    no detectadas y falsos positivos contra las marcas del operador.
+    **Limitaciones:** no reporta roturas más claras que la malla (cielo detrás del techo), no
+    distingue parches y el área relativa depende de la distancia de la foto. Con 23 fotos de
+    celular (nov. 2026) encontró las 16 roturas oscuras evidentes y ninguna en las 8 fotos de
+    parches; no vio 3 agujeros chicos o claros del techo. Umbrales PROVISIONALES en
+    `config.toml [malla]`. La etapa siguiente es un modelo entrenado (detección de anomalías con
+    PatchCore entrenado con malla sana, o YOLO/segmentación preentrenado con datasets de telas).
 
 ## Supuestos abiertos
 
@@ -215,6 +227,8 @@ python manage.py importar_carpeta <carpeta> --tipo exterior --sector TECHO-3 --s
 python manage.py procesar_vuelos --una-vez
 python manage.py procesar_vuelos --intervalo 60
 python manage.py procesar_vuelos --recuperar --una-vez   # retoma los que quedaron en PROCESANDO
+python manage.py procesar_vuelos --reprocesar-malla --una-vez   # vuelve a detectar roturas
+python manage.py evaluar_malla [--fecha AAAA-MM-DD] [--sector LATERAL-E] [--detalle]
 python manage.py reporte_alineacion [--vuelo ID ...]
 python manage.py generar_vuelo_sintetico [--fecha AAAA-MM-DD] [--semilla N] [--disparos N]
 ```
@@ -240,3 +254,15 @@ Las citas completas están en el informe del proyecto; aquí se identifican por 
 - **[P23]** Cambios de los índices con la fenología (informe del proyecto).
 - **[REDALYC]** Comparación de umbral fijo y K-means para segmentar daño foliar con OpenCV
   (informe del proyecto).
+- **[FAB-GABOR]** Detección no supervisada de defectos en telas eliminando la textura periódica
+  (Fourier, Gabor): p. ej. Tsai y Hsieh, *Applied Optics* 54 (2015), doi:10.1364/AO.54.002963, y
+  "Automatic Detection of Texture Defects Using Texture-Periodicity and Gabor Wavelets",
+  arXiv:1212.1329.
+- **[NET-MRCNN]** Detección de daños en redes de acuicultura: "Netting Damage Detection for Marine
+  Aquaculture Facilities Based on Improved Mask R-CNN", *J. Mar. Sci. Eng.* 10(7):996 (2022), y
+  Akram et al., "Enhancing Aquaculture Net Pen Inspection", *IEEE Access* (2025).
+- **[PATCHCORE]** Roth et al., "Towards Total Recall in Industrial Anomaly Detection", CVPR 2022
+  (arXiv:2106.08265); implementación en anomalib. Candidato para la etapa con modelo entrenado.
+- **[FAB-DATA]** Datasets de defectos en telas con la clase "agujero" para preentrenar: ZJU-Leaper,
+  FabriD (Mendeley Data), FabricDefect (IEEE DataPort), FD Dataset (Figshare). Revisar la licencia
+  de cada uno antes de usarlo.

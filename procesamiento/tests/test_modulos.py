@@ -306,11 +306,81 @@ class ClasificacionTests(unittest.TestCase):
         self.assertIn("revisar calibración o máscara", r[0]["motivo"]["advertencias"][0])
 
 
+def foto_malla(agujeros=(), claros=(), puntadas=(), alto=600, ancho=800, semilla=0):
+    """Malla sintética café claro con trama fina; agujeros oscuros o claros como elipses (cx, cy, rx, ry)
+    en fracción de la foto, y puntadas oscuras (x0, y0, largo) horizontales en fracción."""
+    import cv2
+
+    rng = np.random.default_rng(semilla)
+    yy, xx = np.mgrid[0:alto, 0:ancho]
+    trama = 12 * np.sin(xx * 2.1) * np.sin(yy * 2.1)
+    gris = 170 + trama + 25 * np.sin(yy / 90) + rng.normal(0, 5, (alto, ancho))
+    for cx, cy, rx, ry in agujeros:
+        cv2.ellipse(gris, (int(cx * ancho), int(cy * alto)), (int(rx * ancho), int(ry * alto)), 0, 0, 360, 55, -1)
+    for cx, cy, rx, ry in claros:
+        cv2.ellipse(gris, (int(cx * ancho), int(cy * alto)), (int(rx * ancho), int(ry * alto)), 0, 0, 360, 250, -1)
+    for x0, y0, largo in puntadas:
+        cv2.line(gris, (int(x0 * ancho), int(y0 * alto)), (int((x0 + largo) * ancho), int(y0 * alto)), 40, 9)
+    return np.clip(gris, 0, 255).astype(np.float32)
+
+
 class MallaTests(unittest.TestCase):
-    def test_contrato_sin_implementar_devuelve_lista_vacia(self):
-        self.assertEqual(malla.detectar_roturas("cualquier.jpg"), [])
-        d = malla.Deteccion({"x": 0, "y": 0, "w": 0.1, "h": 0.1}, 0.5, malla.LEVE)
-        self.assertEqual(d.severidad_sugerida, "LEVE")
+    CFG = CFG["malla"]
+
+    def detectar(self, **kwargs):
+        return malla.analizar(foto_malla(**kwargs), self.CFG)
+
+    def test_malla_sana_no_tiene_roturas(self):
+        self.assertEqual(self.detectar(), [])
+
+    def test_detecta_un_agujero_oscuro_donde_esta(self):
+        (d,) = self.detectar(agujeros=[(0.5, 0.4, 0.05, 0.04)])
+        r = d.region
+        self.assertTrue(r["x"] < 0.5 < r["x"] + r["w"] and r["y"] < 0.4 < r["y"] + r["h"])
+        self.assertGreaterEqual(d.confianza, 0.3)
+
+    def test_severidad_crece_con_el_area(self):
+        chico, mediano, grande = (self.detectar(agujeros=[(0.5, 0.5, rx, rx)]) for rx in (0.02, 0.05, 0.11))
+        self.assertEqual([chico[0].severidad_sugerida, mediano[0].severidad_sugerida, grande[0].severidad_sugerida],
+                         [malla.LEVE, malla.MODERADA, malla.GRAVE])
+
+    def test_varios_agujeros(self):
+        self.assertEqual(len(self.detectar(agujeros=[(0.25, 0.3, 0.04, 0.03), (0.7, 0.65, 0.05, 0.02)])), 2)
+
+    def test_puntadas_de_una_costura_no_son_roturas(self):
+        puntadas = [(0.15 + 0.15 * i, 0.5, 0.08) for i in range(4)]
+        self.assertEqual(self.detectar(puntadas=puntadas), [])
+
+    def test_puntadas_no_ocultan_un_agujero_cercano(self):
+        puntadas = [(0.15 + 0.15 * i, 0.3, 0.08) for i in range(4)]
+        self.assertEqual(len(self.detectar(puntadas=puntadas, agujeros=[(0.5, 0.7, 0.05, 0.05)])), 1)
+
+    def test_lo_que_toca_el_borde_se_descarta(self):
+        self.assertEqual(self.detectar(agujeros=[(0.5, 1.0, 0.2, 0.06)]), [])
+
+    def test_agujero_claro_no_se_reporta_todavia(self):
+        """Limitación conocida: las roturas más claras que la malla quedan para el modelo entrenado."""
+        self.assertEqual(self.detectar(claros=[(0.5, 0.5, 0.05, 0.05)]), [])
+
+    def test_lee_la_foto_con_la_rotacion_exif(self):
+        from PIL import Image
+
+        gris = foto_malla(agujeros=[(0.2, 0.5, 0.04, 0.04)]).astype(np.uint8)
+        exif = Image.Exif()
+        exif[274] = 6  # la cámara la guardó girada: se ve rotada 90° a la derecha
+        with tempfile.TemporaryDirectory() as carpeta:
+            ruta = Path(carpeta) / "foto.jpg"
+            Image.fromarray(gris).save(ruta, exif=exif)
+            (d,) = malla.detectar_roturas(ruta, self.CFG)
+        # Girada 90° a la derecha, el agujero de la izquierda queda arriba y al centro.
+        self.assertLess(d.region["y"], 0.35)
+        self.assertTrue(d.region["x"] < 0.5 < d.region["x"] + d.region["w"])
+
+    def test_coinciden(self):
+        a = {"x": 0.1, "y": 0.1, "w": 0.2, "h": 0.2}
+        self.assertTrue(malla.coinciden(a, {"x": 0.15, "y": 0.15, "w": 0.05, "h": 0.05}))
+        self.assertFalse(malla.coinciden(a, {"x": 0.6, "y": 0.6, "w": 0.1, "h": 0.1}))
+        self.assertAlmostEqual(malla.iou(a, a), 1.0)
 
 
 class PipelineTests(unittest.TestCase):

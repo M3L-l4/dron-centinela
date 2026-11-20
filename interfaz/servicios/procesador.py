@@ -134,15 +134,21 @@ def procesar(vuelo, config, umbrales):
             miniaturas[grupo["RGB"].pk] = _miniatura(grupo["RGB"], int(config["miniaturas"]["lado"]))
 
     if vuelo.tipo == Vuelo.Tipo.EXTERIOR:
-        detecciones = {g["RGB"].pk: malla.detectar_roturas(g["RGB"].ruta_original) for g in disparos.values() if "RGB" in g}
+        detecciones = {g["RGB"].pk: malla.detectar_roturas(g["RGB"].ruta_original, config["malla"])
+                       for g in disparos.values() if "RGB" in g}
         with transaction.atomic():
             _guardar_miniaturas(miniaturas)
             DanoMalla.objects.filter(imagen__vuelo=vuelo, origen=DanoMalla.Origen.AUTOMATICO,
                                      estado=DanoMalla.Estado.PENDIENTE).delete()
+            # Al reprocesar no se repite lo que el operador ya marcó, confirmó o descartó.
+            previas = defaultdict(list)
+            for imagen_id, region in DanoMalla.objects.filter(imagen__vuelo=vuelo).values_list("imagen_id", "region"):
+                previas[imagen_id].append(region)
             DanoMalla.objects.bulk_create([
                 DanoMalla(imagen_id=imagen_id, region=d.region, confianza=d.confianza,
                           severidad=d.severidad_sugerida, origen=DanoMalla.Origen.AUTOMATICO)
                 for imagen_id, lista in detecciones.items() for d in lista
+                if not any(malla.coinciden(d.region, p) for p in previas[imagen_id])
             ])
             _terminar(vuelo)
         return

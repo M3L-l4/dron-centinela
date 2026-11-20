@@ -53,6 +53,13 @@ python manage.py reporte_alineacion
 `reporte_alineacion` muestra la correlación ECC por vuelo, disparo y banda, para recalibrar el
 umbral con vuelos cenitales reales.
 
+**Roturas de la malla.** Los vuelos exteriores pasan por un detector sin entrenamiento que marca
+las roturas más oscuras que la malla como *pendientes de revisar* en la pestaña Malla (no detecta
+todavía agujeros más claros que la malla ni distingue parches). Para medir qué tan bien funciona,
+marca a mano las roturas en la pestaña Malla (o marca los sectores sin daños) y ejecuta
+`python manage.py evaluar_malla --detalle`. Después de cambiar `config.toml [malla]`, vuelve a
+pasar el detector con `python manage.py procesar_vuelos --reprocesar-malla --una-vez`.
+
 **Fotos que no son del dron.** En Cargas, al desmarcar «Fotos tomadas con el dron» se aceptan fotos
 JPG o PNG de celular o cámara común, sin exigir el nombre DJI: cada foto es un disparo. En la malla se
 revisan igual que las del dron; en el cultivo se guardan, pero la hilera queda *Sin clasificar*
