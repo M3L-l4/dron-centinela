@@ -10,7 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from . import reportes as rep
-from .models import DanoMalla, ResultadoHilera
+from .models import DanoMalla, Hilera, ResultadoHilera
 from .servicios import pdf
 from .tests import cargar_demo
 from .tests_interfaz import JornadaFicticia
@@ -425,15 +425,6 @@ class OperativoMallaTests(BaseMalla):
         self.assertEqual(html.count('class="ct-casilla"'), 3)
         self.assertIn("TECHO-3", html)
 
-    def test_resumen_de_la_malla(self):
-        DanoMalla.objects.filter(pk=self.leve.pk).update(reparado_en=timezone.now())
-        malla = self.client.get(reverse("interfaz:reportes")).context["resumen"]["malla"]
-        self.assertEqual((malla["fecha"], malla["por_reparar"]), (FECHA_MALLA, 3))
-        self.assertEqual([(x["codigo"], x["total"], x["ancho"], [(p["clave"], p["n"]) for p in x["partes"]])
-                          for x in malla["sectores"]], [("TECHO-3", 3, "100.00", [("danger", 1), ("warn", 2)])])
-        self.assertEqual([(p["clave"], p["n"]) for p in malla["gravedad"]], [("danger", 1), ("warn", 2)])
-        self.assertEqual(malla["auditoria"]["conteo"]["con_danos"], 2)
-
     def test_sin_vuelos_exteriores(self):
         from .models import Vuelo
         Vuelo.objects.all().delete()
@@ -490,7 +481,7 @@ class ReportesGeneralTests(JornadaFicticia):
         pdf_vacio = self.client.get(reverse("interfaz:reporte_pdf", args=["operativo-vuelo"]), follow=True)
         self.assertContains(pdf_vacio, "No hay datos para generar el PDF")
 
-    def test_la_pestana_abre_con_el_resumen_del_cultivo_y_de_la_malla(self):
+    def test_la_pestana_abre_con_el_resumen_del_cultivo(self):
         anterior = self.vuelo("A-1", fecha=date(2026, 10, 5))
         self.resultado(anterior, 2, "VERDE")
         vuelo = self.vuelo("A-1")
@@ -498,26 +489,17 @@ class ReportesGeneralTests(JornadaFicticia):
         self.resultado(vuelo, 2, "AMARILLO")
         self.resultado(vuelo, 3, "VERDE")
         respuesta = self.client.get(reverse("interfaz:reportes"))
-        cultivo = respuesta.context["resumen"]["cultivo"]
+        cultivo = respuesta.context["cultivo"]
         self.assertEqual((cultivo["conteo"]["danger"], cultivo["conteo"]["warn"], cultivo["conteo"]["ok"]), (1, 1, 1))
         self.assertEqual((cultivo["diferencia"], cultivo["anterior"]), (2, date(2026, 10, 5)))
-        self.assertEqual([(x["clave"], x["n"], x["pct"]) for x in cultivo["dona"]["segmentos"]],
-                         [("danger", 1, 33), ("warn", 1, 33), ("ok", 1, 33), ("sin", 0, 0)])
-        self.assertEqual(cultivo["dona"]["segmentos"][1]["inicio"], "-8.33")
+        self.assertEqual((cultivo["problemas"], cultivo["total"]), (2, 3))
         self.assertEqual(cultivo["urgentes"][0]["frase"], "Las hojas están menos verdes que en el resto de las hileras.")
-        self.assertContains(respuesta, "▲ 2 más que el 5 oct")
-        self.assertNotContains(respuesta, 'class="ct-malla"')
-        self.assertIsNone(respuesta.context["resumen"]["malla"])
-        self.assertContains(respuesta, "Todavía no hay vuelos exteriores procesados")
-        self.assertContains(respuesta, '<canvas id="grafico-historial"')
-        # Solo dos opciones: qué revisar hoy y qué reparar en la malla.
-        grupos = {g["clave"]: [o["slug"] for o in g["opciones"]] for g in respuesta.context["grupos"]}
-        self.assertEqual(grupos, {"cultivo": ["operativo-vuelo"], "malla": ["operativo-malla"]})
-        # El cultivo tiene su botón al reporte completo; la malla no, porque no hay vuelos exteriores.
-        self.assertContains(respuesta, 'href="/reportes/operativo-vuelo/">Ver reporte completo')
-        self.assertNotContains(respuesta, 'href="/reportes/operativo-malla/">Ver reporte completo')
+        self.assertContains(respuesta, "▲ 2 más")
         self.assertEqual([u["etiqueta"] for u in cultivo["urgentes"]], ["Revisar hoy", "Revisar pronto"])
-        self.assertNotContains(respuesta, "/reportes/tendencia/")
+        # Solo el cultivo: ni resumen de la malla ni enlaces a los reportes operativos.
+        self.assertNotIn("resumen", respuesta.context)
+        self.assertNotContains(respuesta, "Roturas sin reparar")
+        self.assertNotContains(respuesta, "Ver reporte completo")
 
     def test_los_reportes_ocultos_siguen_abriendo_y_vuelven_a_reportes(self):
         respuesta = self.client.get(reverse("interfaz:reporte", args=["tendencia"]))
@@ -542,3 +524,70 @@ class IncrustarRecursosTests(TestCase):
         css = pdf.css_incrustado()
         self.assertIn("url(\"data:font/woff2;base64,", css)
         self.assertNotIn("../fonts/", css)
+
+
+class AnalisisTests(JornadaFicticia):
+    """Pestaña Análisis: tendencia y seguimiento como acordeones, cada uno con sus filtros (prefijos t- y s-)."""
+
+    def setUp(self):
+        super().setUp()
+        anterior = self.vuelo("A-1", fecha=date(2026, 10, 5))
+        self.resultado(anterior, 1, "VERDE")
+        self.resultado(anterior, 2, "VERDE")
+        actual = self.vuelo("A-1")
+        self.resultado(actual, 1, "ROJO", {"valida": True, "activadas": ["z robusto NDRE"]})
+        self.resultado(actual, 2, "AMARILLO")
+        self.h1 = Hilera.objects.get(zona__nombre="A-1", numero=1).pk
+        self.h2 = Hilera.objects.get(zona__nombre="A-1", numero=2).pk
+        self.tendencia = {"t-periodo": "personalizado", "t-desde": "2026-10-01", "t-hasta": "2026-10-31",
+                          "t-zona": "todas"}
+        self.seguimiento = {"s-hileras": [self.h2], "s-desde": "2026-10-05", "s-hasta": "2026-10-12"}
+
+    def test_acordeones_cerrados_por_defecto(self):
+        respuesta = self.client.get(reverse("interfaz:reportes"))
+        self.assertContains(respuesta, '<details class="ct-card ct-acordeon" id="tendencia">', html=False)
+        self.assertContains(respuesta, '<details class="ct-card ct-acordeon" id="seguimiento">', html=False)
+        # El seguimiento ya trae por defecto las hileras en alerta del último vuelo.
+        tarjetas = respuesta.context["seguimiento"]["reporte"]["tarjetas"]
+        self.assertEqual([t["hilera"] for t in tarjetas], [1, 2])
+        self.assertEqual(respuesta.context["cultivo"]["problemas"], 2)
+
+    def test_filtrar_la_tendencia_abre_solo_ese_acordeon_y_conserva_el_seguimiento(self):
+        respuesta = self.client.get(reverse("interfaz:reportes"),
+                                    {**self.tendencia, **self.seguimiento, "abrir": "tendencia"})
+        self.assertTrue(respuesta.context["tendencia"]["abierto"])
+        self.assertFalse(respuesta.context["seguimiento"]["abierto"])
+        self.assertEqual(respuesta.context["tendencia"]["reporte"]["vuelos"], 2)
+        # Los filtros de un acordeón no se mezclan con los del otro (los dos tienen «desde» y «hasta»).
+        self.assertEqual([t["hilera"] for t in respuesta.context["seguimiento"]["reporte"]["tarjetas"]], [2])
+        self.assertContains(respuesta, f'<input type="hidden" name="s-hileras" value="{self.h2}">', html=False)
+        self.assertContains(respuesta, '<input type="hidden" name="t-zona" value="todas">', html=False)
+        self.assertEqual(respuesta.context["recurrente"]["hilera"], 1)
+        # «Lo normal ese día» se explica solo en el seguimiento, no en la tendencia.
+        self.assertContains(respuesta, "<dt>Lo normal ese día</dt>", count=1, html=False)
+        tendencia = respuesta.context["tendencia_general"]
+        self.assertEqual((tendencia["clave"], tendencia["antes"], tendencia["despues"]), ("sube", 0, 2))
+
+    def test_el_seguimiento_compara_el_primer_y_el_ultimo_vuelo(self):
+        respuesta = self.client.get(reverse("interfaz:reportes"), {**self.seguimiento, "abrir": "seguimiento"})
+        self.assertTrue(respuesta.context["seguimiento"]["abierto"])
+        self.assertFalse(respuesta.context["tendencia"]["abierto"])
+        tarjeta, = respuesta.context["seguimiento"]["reporte"]["tarjetas"]
+        self.assertEqual((tarjeta["antes"]["fecha"], tarjeta["despues"]["fecha"]),
+                         (date(2026, 10, 5), date(2026, 10, 12)))
+        self.assertEqual((tarjeta["antes"]["nivel"], tarjeta["despues"]["nivel"]), ("ok", "warn"))
+        self.assertContains(respuesta, "Vuelo del 5 de octubre 2026")
+
+    def test_varias_hileras_se_ven_con_pestanas(self):
+        consulta = {**self.seguimiento, "s-hileras": [self.h1, self.h2], "abrir": "seguimiento"}
+        respuesta = self.client.get(reverse("interfaz:reportes"), consulta)
+        self.assertContains(respuesta, 'role="tab"', count=2)
+        self.assertContains(respuesta, "Todas las hileras en seguimiento")
+
+    def test_errores_de_filtro_se_muestran_en_su_acordeon(self):
+        respuesta = self.client.get(reverse("interfaz:reportes"),
+                                    {"s-hileras": [self.h1], "s-desde": "2026-10-12", "s-hasta": "2026-10-05"})
+        self.assertIsNone(respuesta.context["seguimiento"]["reporte"])
+        self.assertTrue(respuesta.context["seguimiento"]["abierto"])
+        self.assertContains(respuesta, "El vuelo «desde» es posterior a «hasta».")
+

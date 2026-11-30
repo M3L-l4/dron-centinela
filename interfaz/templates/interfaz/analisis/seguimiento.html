@@ -1,0 +1,162 @@
+{% comment %}Acordeón «Seguimiento post-intervención» de la pestaña Análisis. Los datos son los del reporte de
+seguimiento (reportes.seguimiento); `sec` trae su formulario (con prefijo «s-»), si está abierto y los filtros del otro
+acordeón. Con varias hileras se ve una a la vez con pestañas (analisis.js); sin JavaScript se ven todas.{% endcomment %}
+{% with r=sec.reporte form=sec.form %}
+<details class="ct-card ct-acordeon" id="seguimiento"{% if sec.abierto %} open{% endif %}>
+  <summary class="ct-acordeon-cabeza">
+    <span class="ct-kpi-icon"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h13"/><path d="m13.5 4.5 3.5 3.5-3.5 3.5"/><path d="M20 16H7"/><path d="m10.5 12.5-3.5 3.5 3.5 3.5"/></svg></span>
+    <span class="ct-acordeon-titulos">
+      <span class="ct-acordeon-fila">
+        <h2 class="ct-acordeon-titulo">Seguimiento post-intervención</h2>
+        {% if r and r.tarjetas %}<span class="ct-pill">{{ r.tarjetas|length }} hilera{{ r.tarjetas|length|pluralize }} · {{ r.vuelos }} vuelo{{ r.vuelos|pluralize }}</span>{% endif %}
+      </span>
+      <span class="ct-acordeon-sub">Compara hileras entre dos vuelos para ver si mejoraron después de un tratamiento, un riego o un abono.</span>
+    </span>
+    <span class="ct-acordeon-accion" aria-hidden="true"><span class="ct-acordeon-abrir">Desplegar</span><span class="ct-acordeon-cerrar">Contraer</span><svg class="ct-icon" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
+  </summary>
+
+  <div class="ct-acordeon-cuerpo">
+    {% if not sec.hay_datos %}
+    <p class="ct-reporte-vacio ct-reporte-vacio--bloque">Todavía no hay vuelos interiores procesados con hileras para comparar.</p>
+    {% else %}
+    <form class="ct-filtros ct-filtros--analisis" method="get" action="{% url 'interfaz:reportes' %}#seguimiento" novalidate>
+      <input type="hidden" name="abrir" value="seguimiento">
+      {% for clave, valor in sec.otros %}<input type="hidden" name="{{ clave }}" value="{{ valor }}">{% endfor %}
+      <fieldset class="ct-field ct-filtro-hileras">
+        <legend class="ct-label">Hileras a comparar <span class="ct-caption">hasta 6</span></legend>
+        {% with seleccion=form.hileras.value|default_if_none:"" %}
+        <div class="ct-hileras-grupos">
+          {% for z in form.opciones.zonas %}
+          <div class="ct-hileras-grupo">
+            <span class="ct-hileras-zona">Zona {{ z.nombre }}</span>
+            <div class="ct-checks">{% for h in z.hileras %}{% with valor=h.id|stringformat:"s" %}<label class="ct-check ct-check--hilera" for="{{ form.prefix }}-hilera-{{ h.id }}"><input type="checkbox" name="{{ form.hileras.html_name }}" value="{{ valor }}" id="{{ form.prefix }}-hilera-{{ h.id }}"{% if valor in seleccion %} checked{% endif %}><span>H{{ h.numero }}</span></label>{% endwith %}{% endfor %}</div>
+          </div>
+          {% endfor %}
+        </div>
+        {% endwith %}
+      </fieldset>
+      <div class="ct-filtros-campos">
+        <div class="ct-field ct-filtro-vuelo">
+          <label class="ct-label" for="{{ form.desde.id_for_label }}">Antes · {{ form.desde.label|lower }}</label>
+          {{ form.desde }}
+        </div>
+        <div class="ct-field ct-filtro-vuelo">
+          <label class="ct-label" for="{{ form.hasta.id_for_label }}">Después · {{ form.hasta.label|lower }}</label>
+          {{ form.hasta }}
+        </div>
+      </div>
+      <div class="ct-filtros-acciones">
+        <button type="submit" class="btn btn-primary ct-btn">Comparar</button>
+      </div>
+      {% if form.errors %}<div class="alert alert-danger" role="alert">Revisa los filtros: {% for campo, errores in form.errors.items %}{{ errores|join:" " }} {% endfor %}</div>{% endif %}
+    </form>
+
+    {% if r %}
+    <div class="ct-analisis-bloques" data-resultado>
+    <section class="ct-reporte-resumen ct-reporte-resumen--4 ct-analisis-resumen" aria-label="Resumen del seguimiento">
+      <div class="ct-reporte-dato ct-reporte-dato--principal"><span>Vuelos comparados</span><b>{{ r.vuelos }}</b><small>{{ r.subtitulo }}</small></div>
+      <div class="ct-reporte-dato ct-reporte-dato--ok"><span>Mejoraron</span><b>{{ r.conteo.mejoro }}</b></div>
+      <div class="ct-reporte-dato"><span>Se mantienen</span><b>{{ r.conteo.mantiene }}</b></div>
+      <div class="ct-reporte-dato ct-reporte-dato--danger"><span>Empeoraron</span><b>{{ r.conteo.empeoro }}</b></div>
+    </section>
+
+    {% if r.tarjetas|length > 1 %}
+    <div class="ct-pestanas" role="tablist" aria-label="Hilera en evaluación" data-pestanas hidden>
+      {% for t in r.tarjetas %}<button type="button" class="ct-pestana" role="tab" id="seg-tab-{{ forloop.counter }}" aria-controls="seg-hilera-{{ forloop.counter }}" aria-selected="{% if forloop.first %}true{% else %}false{% endif %}"><i class="ct-dot ct-dot--{{ t.veredicto.tono }}" aria-hidden="true"></i>Zona {{ t.zona }} · Hilera {{ t.hilera }}</button>{% endfor %}
+    </div>
+    {% endif %}
+
+    {% for t in r.tarjetas %}
+    <section class="ct-seg-hilera" id="seg-hilera-{{ forloop.counter }}"{% if r.tarjetas|length > 1 %} role="tabpanel" aria-labelledby="seg-tab-{{ forloop.counter }}" data-panel{% endif %}>
+      <div class="ct-veredicto ct-veredicto--{{ t.veredicto.tono }}">
+        <div>
+          <h3 class="ct-veredicto-titulo">Zona {{ t.zona }} · Hilera {{ t.hilera }}</h3>
+          <p class="ct-veredicto-nota">{{ t.veredicto.nota }}</p>
+        </div>
+        <span class="ct-veredicto-badge">{% include "interfaz/parciales/badge.html" with nivel=t.veredicto.tono texto=t.veredicto.texto %}</span>
+      </div>
+
+      {% if t.antes %}
+      <div class="ct-antes-despues">
+        {% include "interfaz/analisis/_punto.html" with p=t.antes etiqueta="Antes" %}
+        {% include "interfaz/analisis/_punto.html" with p=t.despues etiqueta="Después" destacado=True %}
+      </div>
+      {% if t.veredicto.cambios %}<p class="ct-caption ct-cambios">Comparada con lo normal de cada día: {% for c in t.veredicto.cambios %}{{ c.indice|lower }} <b>{{ c.cambio_texto }}</b>{% if not forloop.last %} · {% endif %}{% endfor %}.</p>{% endif %}
+      {% endif %}
+
+      {% if t.grafico %}{% with g=t.grafico %}
+      <figure class="ct-seguimiento-grafico">
+        <svg viewBox="0 0 640 248" role="img" aria-label="Vigor y verdor de la hilera {{ t.hilera }} de la zona {{ t.zona }} en cada vuelo, comparados con lo normal ese día">
+          {% for p in g.paneles %}
+          <text class="ct-graf-indice" x="{{ g.x_izq }}" y="{{ p.arriba|add:-8 }}">{{ p.nombre }}</text>
+          {% if p.vacio %}
+          <text class="ct-graf-vacio" x="{{ g.x_izq }}" y="{{ p.medio }}">Sin datos de {{ p.nombre }} en estos vuelos</text>
+          {% else %}
+          <line class="ct-graf-grilla" x1="{{ g.x_izq }}" x2="{{ g.x_der }}" y1="{{ p.arriba }}" y2="{{ p.arriba }}"/>
+          <line class="ct-graf-grilla" x1="{{ g.x_izq }}" x2="{{ g.x_der }}" y1="{{ p.medio }}" y2="{{ p.medio }}"/>
+          <line class="ct-graf-base" x1="{{ g.x_izq }}" x2="{{ g.x_der }}" y1="{{ p.abajo }}" y2="{{ p.abajo }}"/>
+          <text class="ct-graf-eje" x="{{ g.x_izq|add:-6 }}" y="{{ p.arriba|add:4 }}">{{ p.alto }}</text>
+          <text class="ct-graf-eje" x="{{ g.x_izq|add:-6 }}" y="{{ p.abajo|add:4 }}">{{ p.bajo }}</text>
+          <path class="ct-graf-mediana" d="{{ p.linea_mediana }}"/>
+          <path class="ct-graf-linea" d="{{ p.linea }}"/>
+          {% for m in p.marcas %}<circle class="ct-graf-punto ct-graf-punto--{{ m.nivel }}" cx="{{ m.x }}" cy="{{ m.y }}" r="4.5"><title>{{ m.titulo }}</title></circle>{% endfor %}
+          {% endif %}
+          {% endfor %}
+          {% for f in g.fechas %}<text class="ct-graf-fecha" x="{{ f.x }}" y="{{ g.y_fechas }}" text-anchor="{{ f.ancla }}">{{ f.texto }}</text>{% endfor %}
+        </svg>
+        <figcaption class="ct-barras-leyenda"><span class="ct-leyenda ct-leyenda--hilera">Hilera {{ t.hilera }}</span><span class="ct-leyenda ct-leyenda--mediana">Lo normal ese día (todas las hileras)</span><span>Más arriba es mejor.</span></figcaption>
+      </figure>
+      {% endwith %}{% endif %}
+
+      <details class="ct-analisis-detalle">
+        <summary>Valores de cada vuelo <span class="ct-pill">{{ t.puntos|length }}</span></summary>
+        <div class="ct-reporte-tabla">
+        <table class="ct-table ct-tabla-reporte ct-tabla-seguimiento">
+          <thead><tr><th class="ct-col-fecha">Vuelo</th><th class="ct-col-nivel">Nivel</th><th class="ct-num">Vigor <small>NDVI</small></th><th class="ct-num">Verdor <small>NDRE</small></th></tr></thead>
+          <tbody>
+            {% for p in t.puntos %}
+            <tr><td class="ct-col-fecha">{{ p.fecha|date:"d/m/Y" }}</td><td class="ct-col-nivel">{% if p.volado %}{% include "interfaz/parciales/badge.html" with nivel=p.nivel %}{% else %}<span class="ct-reporte-detalle">Sin resultado</span>{% endif %}</td><td class="ct-num">{{ p.ndvi_texto }}</td><td class="ct-num">{{ p.ndre_texto }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        </div>
+      </details>
+    </section>
+    {% empty %}
+    <p class="ct-reporte-vacio ct-reporte-vacio--bloque">No hay hileras para mostrar con estos filtros.</p>
+    {% endfor %}
+
+    {% if r.tarjetas|length > 1 %}
+    <section class="ct-analisis-bloque">
+      <h3 class="ct-reporte-h3">Todas las hileras en seguimiento</h3>
+      <div class="ct-reporte-tabla">
+      <table class="ct-table ct-tabla-reporte ct-tabla-registro">
+        <thead><tr><th>Zona / hilera</th><th>Antes</th><th>Después</th><th class="ct-num">Vigor <small>NDVI</small></th><th class="ct-num">Verdor <small>NDRE</small></th><th>Resultado</th></tr></thead>
+        <tbody>
+          {% for t in r.tarjetas %}
+          <tr>
+            <td><b>Zona {{ t.zona }}</b> · Hilera {{ t.hilera }}</td>
+            {% if t.antes %}
+            <td>{{ t.antes.fecha|date:"d/m" }} {% include "interfaz/parciales/badge.html" with nivel=t.antes.nivel %}</td>
+            <td>{{ t.despues.fecha|date:"d/m" }} {% include "interfaz/parciales/badge.html" with nivel=t.despues.nivel %}</td>
+            <td class="ct-num">{{ t.antes.ndvi_texto }} → {{ t.despues.ndvi_texto }}</td>
+            <td class="ct-num">{{ t.antes.ndre_texto }} → {{ t.despues.ndre_texto }}</td>
+            {% else %}
+            <td colspan="4" class="ct-caption">Faltan al menos dos vuelos con datos</td>
+            {% endif %}
+            <td>{% include "interfaz/parciales/badge.html" with nivel=t.veredicto.tono texto=t.veredicto.texto %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </section>
+    {% endif %}
+
+    {% include "interfaz/reportes/_como_leer.html" with seguimiento=True reporte=r %}
+    </div>
+    {% endif %}
+    {% endif %}
+  </div>
+</details>
+{% endwith %}

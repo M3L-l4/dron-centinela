@@ -1,0 +1,165 @@
+{% comment %}Acordeón «Tendencia del cultivo» de la pestaña Análisis. Los datos son los del reporte de tendencia
+(reportes.tendencia); `sec` trae su formulario (con prefijo «t-»), si está abierto y los filtros del otro acordeón.{% endcomment %}
+{% with r=sec.reporte form=sec.form %}
+<details class="ct-card ct-acordeon" id="tendencia"{% if sec.abierto %} open{% endif %}>
+  <summary class="ct-acordeon-cabeza">
+    <span class="ct-kpi-icon"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5h16"/><path d="m4.5 15 4.5-5 4 3 6.5-7.5"/></svg></span>
+    <span class="ct-acordeon-titulos">
+      <span class="ct-acordeon-fila">
+        <h2 class="ct-acordeon-titulo">Tendencia del cultivo</h2>
+        {% if r %}<span class="ct-pill">{{ r.vuelos }} vuelo{{ r.vuelos|pluralize }} · {{ r.subtitulo|lower }}</span>{% endif %}
+        {% if tendencia_general %}<span class="ct-delta ct-delta--{{ tendencia_general.clave }}">{% if tendencia_general.clave == "baja" %}▼ Van a la baja{% elif tendencia_general.clave == "sube" %}▲ Van al alza{% else %}= Sin cambios{% endif %}</span>{% endif %}
+      </span>
+      <span class="ct-acordeon-sub">Cuántas hileras tuvieron problemas en cada vuelo, cuáles se repiten y qué problema es el más común.</span>
+    </span>
+    <span class="ct-acordeon-accion" aria-hidden="true"><span class="ct-acordeon-abrir">Desplegar</span><span class="ct-acordeon-cerrar">Contraer</span><svg class="ct-icon" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
+  </summary>
+
+  <div class="ct-acordeon-cuerpo">
+    {% if not sec.hay_datos %}
+    <p class="ct-reporte-vacio ct-reporte-vacio--bloque">Todavía no hay vuelos interiores procesados.</p>
+    {% else %}
+    <form class="ct-filtros ct-filtros--analisis" method="get" action="{% url 'interfaz:reportes' %}#tendencia" novalidate data-aplicar-solo>
+      <input type="hidden" name="abrir" value="tendencia">
+      {% for clave, valor in sec.otros %}<input type="hidden" name="{{ clave }}" value="{{ valor }}">{% endfor %}
+      <div class="ct-filtros-campos">
+        <div class="ct-field ct-filtro-periodo">
+          <label class="ct-label" for="{{ form.periodo.id_for_label }}">{{ form.periodo.label }}</label>
+          {{ form.periodo }}
+        </div>
+        <div class="ct-field ct-filtro-fecha" data-mostrar-si="{{ form.periodo.id_for_label }}=personalizado"{% if form.periodo.value != "personalizado" %} hidden{% endif %}>
+          <label class="ct-label" for="{{ form.desde.id_for_label }}">{{ form.desde.label }}</label>
+          {{ form.desde }}
+        </div>
+        <div class="ct-field ct-filtro-fecha" data-mostrar-si="{{ form.periodo.id_for_label }}=personalizado"{% if form.periodo.value != "personalizado" %} hidden{% endif %}>
+          <label class="ct-label" for="{{ form.hasta.id_for_label }}">{{ form.hasta.label }}</label>
+          {{ form.hasta }}
+        </div>
+        <div class="ct-field ct-filtro-zona">
+          <label class="ct-label" for="{{ form.zona.id_for_label }}">{{ form.zona.label }}</label>
+          {{ form.zona }}
+        </div>
+        <fieldset class="ct-field">
+          <legend class="ct-label">{{ form.niveles.label }}</legend>
+          <div class="ct-checks" data-grupo-todos>{% for c in form.niveles %}<label class="ct-check" for="{{ c.id_for_label }}">{{ c.tag }}<span>{{ c.choice_label }}</span></label>{% endfor %}</div>
+        </fieldset>
+        <div class="ct-field">
+          <span class="ct-label">Otras</span>
+          <label class="ct-check" for="{{ form.sin_clasificar.id_for_label }}">{{ form.sin_clasificar }}<span>{{ form.sin_clasificar.label }}</span></label>
+        </div>
+      </div>
+      <div class="ct-filtros-acciones">
+        <a class="btn btn-outline-primary ct-btn" href="{% url 'interfaz:reportes' %}?abrir=tendencia{% for clave, valor in sec.otros %}&amp;{{ clave|urlencode }}={{ valor|urlencode }}{% endfor %}#tendencia">Restablecer</a>
+        <button type="submit" class="btn btn-primary ct-btn ct-filtros-aplicar">Aplicar</button>
+      </div>
+      {% if form.errors %}<div class="alert alert-danger" role="alert">Revisa los filtros: {% for campo, errores in form.errors.items %}{{ errores|join:" " }} {% endfor %}</div>{% endif %}
+    </form>
+
+    {% if r %}
+    <div class="ct-analisis-bloques" data-resultado>
+    {% if not r.vuelos %}
+    <p class="ct-reporte-vacio ct-reporte-vacio--bloque">No hubo vuelos interiores procesados en este período. Elige un período más largo o personalizado.</p>
+    {% else %}
+    <section class="ct-analisis-bloque">
+      <div class="ct-analisis-bloque-cabeza">
+        <div>
+          <h3 class="ct-reporte-h3">Hileras con problemas en cada vuelo</h3>
+          <p class="ct-caption">{{ r.alertas }} problema{{ r.alertas|pluralize }} en {{ r.hileras_alerta }} hilera{{ r.hileras_alerta|pluralize }} de {{ r.zona_texto }}: {{ r.accion }} de acción inmediata y {{ r.observacion }} en observación.</p>
+        </div>
+        <p class="ct-barras-leyenda"><span class="ct-leyenda ct-leyenda--danger">Acción inmediata</span><span class="ct-leyenda ct-leyenda--warn">Observación</span>{% if r.hay_sin_clasificar %}<span class="ct-leyenda ct-leyenda--sin">Vuelo que no se pudo analizar</span>{% endif %}</p>
+      </div>
+      <div class="ct-barras-marco">
+        <div class="ct-barras-eje" aria-hidden="true"><span>{{ r.escala }}</span><span>0</span></div>
+        <ol class="ct-barras" aria-label="Hileras con problemas en cada vuelo">
+          {% for h in r.historial %}
+          <li class="ct-barra{% if not h.clasificada %} ct-barra--sin{% endif %}{% if forloop.last %} ct-barra--ultima{% endif %}">
+            <span class="ct-barra-total">{% if h.clasificada %}{{ h.accion|add:h.observacion }}{% else %}—{% endif %}</span>
+            <span class="ct-barra-pila">{% if h.clasificada %}<span class="ct-barra-tramo ct-barra-tramo--danger" style="height:{{ h.alto_accion|stringformat:'s' }}%"></span><span class="ct-barra-tramo ct-barra-tramo--warn" style="height:{{ h.alto_observacion|stringformat:'s' }}%"></span>{% endif %}</span>
+            <span class="ct-barra-fecha">{{ h.fecha|date:"d b" }}</span>
+            <span class="ct-oculto">{% if h.clasificada %}{{ h.accion }} con acción inmediata y {{ h.observacion }} en observación{% else %}No se pudo analizar{% endif %}</span>
+          </li>
+          {% endfor %}
+        </ol>
+      </div>
+    </section>
+
+    <section class="ct-analisis-bloque">
+      <h3 class="ct-reporte-h3">Lectura del período</h3>
+      <div class="ct-hipotesis-grid">
+        <article class="ct-hipotesis ct-hipotesis--warn">
+          <div class="ct-hipotesis-cabeza"><h4 class="ct-hipotesis-titulo">Problema que más se repite</h4><span class="ct-pill">Por confirmar en terreno</span></div>
+          {% if r.alertas %}
+          <ul class="ct-tipos">
+            {% for tipo in r.tipos %}
+            <li class="ct-tipo{% if tipo.sin_causa %} ct-tipo--sin{% endif %}"><span class="ct-tipo-texto">{{ tipo.texto }}</span><span class="ct-tipo-barra"><span style="width:{{ tipo.pct }}%"></span></span><span class="ct-tipo-n">{{ tipo.n }} <small>({{ tipo.pct }} %)</small></span></li>
+            {% endfor %}
+          </ul>
+          <p class="ct-hipotesis-texto">{% if r.mas_frecuente %}Lo más común fue <b>{{ r.mas_frecuente.texto|lower }}</b>: {{ r.mas_frecuente.n }} de {{ r.alertas }} problemas del período.{% else %}Con estas fotos no se puede saber si los problemas vienen de falta de abono o riego, o de una enfermedad.{% endif %}</p>
+          {% else %}
+          <p class="ct-hipotesis-texto">No hubo problemas en el período.</p>
+          {% endif %}
+        </article>
+        <article class="ct-hipotesis ct-hipotesis--{% if recurrente and recurrente.danger %}danger{% else %}ok{% endif %}">
+          <div class="ct-hipotesis-cabeza"><h4 class="ct-hipotesis-titulo">Dónde poner atención</h4><span class="ct-pill">Según los vuelos</span></div>
+          {% if tendencia_general %}<p class="ct-hipotesis-texto">Las hileras con problemas pasaron de <b>{{ tendencia_general.antes }}</b> en el primer vuelo analizado a <b>{{ tendencia_general.despues }}</b> en el último.</p>{% endif %}
+          {% if recurrente %}
+          <p class="ct-hipotesis-texto">La <b>zona {{ recurrente.zona }}, hilera {{ recurrente.hilera }}</b> es la que más se repite: tuvo problemas en {{ recurrente.veces }} de {{ r.vuelos }} vuelo{{ r.vuelos|pluralize }}{% if recurrente.danger %}, {{ recurrente.danger }} de ellos de acción inmediata{% endif %}. El último fue el {{ recurrente.ultima|date:"j b" }}.</p>
+          {% else %}
+          <p class="ct-hipotesis-texto">Ninguna hilera tuvo problemas en el período.</p>
+          {% endif %}
+        </article>
+      </div>
+    </section>
+
+    {% if r.ranking %}
+    <section class="ct-analisis-bloque">
+      <h3 class="ct-reporte-h3">Hileras que repiten problemas {% if r.ranking_total > r.ranking|length %}<span class="ct-caption">las {{ r.ranking|length }} primeras de {{ r.ranking_total }}</span>{% endif %}</h3>
+      <div class="ct-reporte-tabla">
+      <table class="ct-table ct-tabla-reporte ct-tabla-ranking">
+        <thead><tr><th class="ct-num">#</th><th>Zona / hilera</th><th>Veces con problema</th><th class="ct-num">Urgente</th><th class="ct-num">Observ.</th><th>Último problema</th></tr></thead>
+        <tbody>
+          {% for h in r.ranking %}
+          <tr>
+            <td class="ct-num">{{ forloop.counter }}</td>
+            <td><b>Zona {{ h.zona }}</b> · Hilera {{ h.hilera }}</td>
+            <td><span class="ct-frecuencia"><span class="ct-frecuencia-barra"><span style="width:{% widthratio h.veces r.vuelos 100 %}%"></span></span>{{ h.veces }} de {{ r.vuelos }}</span></td>
+            <td class="ct-num{% if h.danger %} ct-num--danger{% endif %}">{{ h.danger }}</td>
+            <td class="ct-num{% if h.warn %} ct-num--warn{% endif %}">{{ h.warn }}</td>
+            <td><span class="ct-reporte-detalle ct-reporte-detalle--linea">{{ h.ultima|date:"d/m" }}</span> {% include "interfaz/parciales/badge.html" with nivel=h.ultimo_nivel %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </section>
+    {% endif %}
+
+    <details class="ct-analisis-detalle">
+      <summary>Detalle por vuelo <span class="ct-pill">{{ r.detalle|length }}</span></summary>
+      <div class="ct-reporte-tabla">
+      <table class="ct-table ct-tabla-reporte ct-tabla-detalle ct-tabla-apilable">
+        <thead><tr><th class="ct-col-fecha">Vuelo</th><th class="ct-col-ubicacion">Zona / hilera</th><th class="ct-col-nivel">Nivel</th><th class="ct-col-motivo">Qué se vio</th></tr></thead>
+        <tbody>
+          {% for f in r.detalle %}
+          <tr>
+            <td class="ct-col-fecha">{{ f.fecha|date:"d/m/Y" }}</td>
+            <td class="ct-col-ubicacion"><b>Zona {{ f.zona }}</b><span>Hilera {{ f.hilera }}</span></td>
+            <td class="ct-col-nivel">{% include "interfaz/parciales/badge.html" with nivel=f.nivel %}</td>
+            <td class="ct-col-motivo">{% include "interfaz/reportes/_explicacion.html" with e=f.explicacion nivel=f.nivel ndvi=f.ndvi ndre=f.ndre %}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="4" class="ct-reporte-vacio">No hay hileras con estos niveles en el período.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </details>
+    {% endif %}
+
+    {% include "interfaz/reportes/_como_leer.html" with reporte=r seguimiento=False %}
+    </div>
+    {% endif %}
+    {% endif %}
+  </div>
+</details>
+{% endwith %}

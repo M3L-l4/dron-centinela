@@ -741,33 +741,7 @@ REPORTES = {t.slug: t for t in [
 ]}
 
 
-def grupos():
-    """Los botones de los reportes detallados, en dos grupos: cultivo y malla."""
-    def opcion(t):
-        return {"slug": t.slug, "corto": t.corto, "descripcion": t.descripcion,
-                "url": reverse("interfaz:reporte", args=[t.slug])}
-
-    return [{"clave": clave, "nombre": nombre,
-             "opciones": [opcion(t) for t in REPORTES.values() if t.grupo == clave and t.visible]}
-            for clave, nombre in (("cultivo", "Cultivo"), ("malla", "Malla antiáfido"))]
-
-
-
 URGENTES_RESUMEN = 3
-
-
-def _dona(partes):
-    """Segmentos de un gráfico de dona en SVG (circunferencia 100: el largo de cada trazo es su porcentaje).
-    partes: [(clave, texto, cantidad)]. Deja un pequeño espacio entre segmentos."""
-    total = sum(n for _, _, n in partes)
-    segmentos, acumulado = [], 0.0
-    for clave, texto, n in partes:
-        pct = 100 * n / total if total else 0
-        largo = max(pct - (0.8 if pct < 100 else 0), 0)
-        segmentos.append({"clave": clave, "texto": texto, "n": n, "pct": round(pct),
-                          "trazo": f"{largo:.2f} {100 - largo:.2f}", "inicio": f"{25 - acumulado:.2f}"})
-        acumulado += pct
-    return {"total": total, "segmentos": segmentos}
 
 
 def _barra(partes):
@@ -777,8 +751,9 @@ def _barra(partes):
             for c, t, n in partes if n]
 
 
-def _resumen_cultivo():
-    """El último vuelo interior: estado de las hileras (dona), problema más común y lo más urgente."""
+def resumen_cultivo():
+    """El último vuelo interior: cuántas hileras tienen problemas, cómo cambió desde el vuelo anterior, problema
+    más común y lo más urgente (las tarjetas de Análisis)."""
     fechas = resultados.fechas_jornadas()
     if not fechas:
         return None
@@ -797,8 +772,6 @@ def _resumen_cultivo():
     return {
         "fecha": fecha, "conteo": conteo, "problemas": problemas, "total": len(filas),
         "diferencia": diferencia, "diferencia_abs": abs(diferencia or 0), "anterior": anterior,
-        "dona": _dona([("danger", "Revisar hoy", conteo["danger"]), ("warn", "Revisar pronto", conteo["warn"]),
-                       ("ok", "Normales", conteo["ok"]), ("sin", "Sin analizar", conteo["sin"])]),
         "tipos": _barra([("deficiencia", lenguaje.PROBLEMA["DEFICIENCIA"], causas["DEFICIENCIA"]),
                          ("enfermedad", lenguaje.PROBLEMA["ENFERMEDAD"], causas["ENFERMEDAD"]),
                          ("ninguna", lenguaje.PROBLEMA["NINGUNA"],
@@ -810,42 +783,10 @@ def _resumen_cultivo():
     }
 
 
-def _resumen_malla():
-    """El último vuelo exterior (estado de los sectores) y las roturas que faltan por reparar de todos los vuelos
-    (por sector y gravedad)."""
-    fechas = rm.fechas()
-    if not fechas:
-        return None
-    auditoria = auditoria_malla({"fecha": fechas[0]})
-    pendientes = operativo_malla({"alcance": None, "gravedad": list(GRAVEDADES_REALES), "estado": "todas"})
-    c = auditoria["conteo"]
-    sectores = pendientes["sectores"]
-    maximo = max((x["total"] for x in sectores), default=0)
-    return {
-        "fecha": fechas[0], "auditoria": auditoria, "por_reparar": pendientes["por_reparar"],
-        "conteo_reparar": pendientes["conteo"],
-        "dona": _dona([("danger", "Con daños", c["con_danos"]), ("ok", "Sin daños", c["sin_danos"]),
-                       ("revisar", "Por revisar", c["por_revisar"]), ("sin", "Sin fotos", c["sin_fotos"])]),
-        "gravedad": _barra([("danger", "Grave", pendientes["conteo"]["Grave"]),
-                            ("warn", "Moderada", pendientes["conteo"]["Moderada"]),
-                            ("leve", "Leve", pendientes["conteo"]["Leve"])]),
-        # Roturas por reparar de cada sector, del más grave al más leve; el ancho es relativo al sector con más.
-        "sectores": [{"codigo": x["codigo"], "descripcion": x["descripcion"] or x["tipo"], "total": x["total"],
-                      "ancho": f"{100 * x['total'] / maximo:.2f}",
-                      "partes": _barra([("danger", "Grave", x["Grave"]), ("warn", "Moderada", x["Moderada"]),
-                                        ("leve", "Leve", x["Leve"])])}
-                     for x in sectores],
-    }
-
-
-def resumen():
-    """Lo primero que se ve en la pestaña Reportes: cómo está el cultivo y cómo está la malla."""
-    return {"cultivo": _resumen_cultivo(), "malla": _resumen_malla()}
-
-
-def contexto(tipo, consulta):
+def contexto(tipo, consulta, prefijo=None):
     """Filtros validados, datos y textos del reporte. `consulta` es request.GET o un dict (vacía = filtros por
-    defecto)."""
+    defecto). Con `prefijo`, los campos van como "<prefijo>-<campo>", para tener dos reportes en una misma página
+    (Análisis) sin que sus filtros se mezclen."""
     if not isinstance(consulta, QueryDict):
         normal = QueryDict(mutable=True)
         for clave, valor in consulta.items():
@@ -854,17 +795,21 @@ def contexto(tipo, consulta):
     opciones = tipo.formulario.cargar_opciones()
     hay_datos = tipo.formulario.hay_datos(opciones)
     # Sin ningún filtro en la consulta (primera visita): los valores por defecto del tipo.
-    enviado = any(campo in consulta for campo in tipo.formulario.base_fields)
-    form = tipo.formulario(consulta if enviado else tipo.formulario.iniciales(opciones), opciones=opciones)
+    def clave(campo):
+        return f"{prefijo}-{campo}" if prefijo else campo
+
+    enviado = any(clave(campo) in consulta for campo in tipo.formulario.base_fields)
+    datos = consulta if enviado else {clave(c): v for c, v in tipo.formulario.iniciales(opciones).items()}
+    form = tipo.formulario(datos, opciones=opciones, prefix=prefijo)
     reporte = tipo.datos(form.cleaned_data) if hay_datos and form.is_valid() else None
     return {
         "tipo": tipo,
-        "grupos": grupos(),
         "form": form,
         "hay_datos": hay_datos,
         "reporte": reporte,
         "generado": timezone.localtime(),
         "casa_sombra": datos_demo.CASA_SOMBRA,
+        "enviado": enviado,
         "consulta": consulta.urlencode() if enviado else "",
         "url_malla": reverse("interfaz:malla"),
     }

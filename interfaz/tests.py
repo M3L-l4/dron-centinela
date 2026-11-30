@@ -170,16 +170,15 @@ class PantallasTests(TestCase):
                 self.assertNotContains(respuesta, "https://")
 
 
-class ReportesTests(TestCase):
-    def test_grafico_con_chartjs_y_json_script(self):
+class AnalisisSinVuelosTests(TestCase):
+    def test_la_pestana_se_llama_analisis_y_usa_solo_datos_reales(self):
         respuesta = self.client.get(reverse("interfaz:reportes"))
-        self.assertContains(respuesta, "/static/interfaz/vendor/chartjs/chart.umd.min.js")
-        self.assertContains(respuesta, '<script id="datos-historial" type="application/json">')
-        self.assertContains(respuesta, '<canvas id="grafico-historial"')
-        grafico = respuesta.context["grafico"]
-        self.assertEqual(grafico["etiquetas"][0], "10 ago")
-        self.assertEqual(grafico["observacion"], [v["observacion"] for v in datos_demo.HISTORIAL_ANOMALIAS])
-        self.assertEqual(grafico["accion"], [v["accion"] for v in datos_demo.HISTORIAL_ANOMALIAS])
+        self.assertContains(respuesta, "<span>Análisis</span></a>", html=False)
+        self.assertNotContains(respuesta, "<span>Reportes</span>", html=False)
+        self.assertContains(respuesta, '<h1 class="ct-page-title">Análisis</h1>', html=False)
+        self.assertIsNone(respuesta.context["cultivo"])
+        self.assertContains(respuesta, "Todavía no hay vuelos interiores procesados")
+        self.assertNotContains(respuesta, "chart.umd.min.js")
 
 
 class CargasTests(TestCase):

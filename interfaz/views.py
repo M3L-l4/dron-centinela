@@ -293,7 +293,7 @@ def _hilera_elegida(request, zona, datos):
 
 def _acciones_zona(zona, datos, numero=None):
     """Enlaces de los botones del panel: las imágenes del vuelo y la comparación con el vuelo anterior (el
-    reporte de seguimiento), de toda la zona o de la hilera `numero`. Con datos de ejemplo no hay qué comparar."""
+    seguimiento de la pestaña Análisis), de toda la zona o de la hilera `numero`. Con datos de ejemplo no hay qué comparar."""
     if zona is None:
         return {}
     fecha = datos["vuelo"]
@@ -307,9 +307,7 @@ def _acciones_zona(zona, datos, numero=None):
             hileras = hileras.filter(numero=numero)
         hileras = list(hileras.values_list("pk", flat=True))
         if anteriores and hileras:
-            consulta = [("hileras", pk) for pk in hileras[:rep.MAX_HILERAS_SEGUIMIENTO]]
-            consulta += [("desde", anteriores[0].isoformat()), ("hasta", fecha.isoformat())]
-            acciones["url_comparar"] = reverse("interfaz:reporte", args=["seguimiento"]) + "?" + urlencode(consulta)
+            acciones["url_comparar"] = _url_seguimiento(hileras[:rep.MAX_HILERAS_SEGUIMIENTO], anteriores[0], fecha)
     return acciones
 
 
@@ -367,6 +365,11 @@ def zonas(request):
     if request.GET.get("parcial"):
         return render(request, "interfaz/parciales/panel_zona.html", contexto)
     mapa = _mapa(zona["codigo"] if zona else None, datos)
+    # «Descargar reporte»: el PDF de qué revisar hoy, del vuelo que se está viendo (solo con vuelos reales).
+    vuelo = datos["vuelo"]
+    if not datos["demo"] and vuelo and vuelo in resultados.fechas_jornadas():
+        contexto["url_descargar"] = (reverse("interfaz:reporte_pdf", args=["operativo-vuelo"])
+                                     + "?" + urlencode({"fecha": vuelo.isoformat()}))
     contexto.update({
         "casa_sombra": demo.CASA_SOMBRA,
         "vuelo": datos["vuelo"],
@@ -502,29 +505,60 @@ def cargas(request):
     })
 
 
-def _grafico_historial(historial):
-    """Datos del gráfico de barras apiladas de Reportes (los dibuja Chart.js)."""
-    return {
-        "etiquetas": [formato_fecha(v["fecha"], "d b") for v in historial],
-        "fechas": [formato_fecha(v["fecha"], "j \\d\\e F") for v in historial],
-        "observacion": [v["observacion"] for v in historial],
-        "accion": [v["accion"] for v in historial],
-    }
+PREFIJOS_ANALISIS = {"tendencia": "t", "seguimiento": "s"}
+
+
+def _url_seguimiento(hileras, desde, hasta):
+    """Abre la pestaña Análisis con el seguimiento de esas hileras desplegado."""
+    prefijo = PREFIJOS_ANALISIS["seguimiento"]
+    consulta = [(f"{prefijo}-hileras", pk) for pk in hileras]
+    consulta += [(f"{prefijo}-desde", desde.isoformat()), (f"{prefijo}-hasta", hasta.isoformat()),
+                 ("abrir", "seguimiento")]
+    return reverse("interfaz:reportes") + "?" + urlencode(consulta) + "#seguimiento"
+
+
+def _extremos(puntos):
+    """Primer y último vuelo con índices de una hilera en el seguimiento (lo de «antes» y «después»). Un vuelo
+    en que la hilera no se pudo medir no sirve para comparar, igual que en el veredicto."""
+    con_dato = [p for p in puntos if p["ndvi"] is not None or p["ndre"] is not None]
+    return (con_dato[0], con_dato[-1]) if len(con_dato) >= 2 else (None, None)
+
+
+def _tendencia_general(historial):
+    """Hileras con problemas en el primer y el último vuelo analizado del período, para el título del acordeón."""
+    clasificados = [h for h in historial if h["clasificada"]]
+    if len(clasificados) < 2:
+        return None
+    antes, despues = (h["accion"] + h["observacion"] for h in (clasificados[0], clasificados[-1]))
+    clave = "baja" if despues < antes else "sube" if despues > antes else "igual"
+    return {"clave": clave, "antes": antes, "despues": despues}
 
 
 def reportes(request):
-    """Entrada a la pestaña Reportes: el estado del cultivo (con el gráfico del historial en Chart.js) y de la malla,
-    cada uno con su botón al reporte completo (qué revisar hoy, qué reparar en la malla)."""
-    datos = _datos()
-    historial = datos["historial"]
+    """Pestaña Análisis: solo el cultivo, con la tendencia y el seguimiento post-intervención como acordeones.
+    Cada acordeón tiene sus filtros con su propio prefijo y se abre solo si se acaba de filtrar en él (o si se
+    llegó con sus filtros, como desde «Comparar con vuelo anterior» en Zonas)."""
+    abrir = request.GET.get("abrir")
+    secciones = {}
+    for slug, prefijo in PREFIJOS_ANALISIS.items():
+        ctx = rep.contexto(rep.REPORTES[slug], request.GET, prefijo=prefijo)
+        # Los filtros del otro acordeón viajan ocultos para no perderlos al aplicar los de este.
+        otros = [(k, v) for k in request.GET if any(k.startswith(f"{p}-") for p in PREFIJOS_ANALISIS.values()
+                                                    if p != prefijo) for v in request.GET.getlist(k)]
+        secciones[slug] = {**ctx, "prefijo": prefijo, "otros": otros,
+                           "abierto": abrir == slug if abrir else ctx["enviado"]}
+    tendencia, seguimiento = secciones["tendencia"]["reporte"], secciones["seguimiento"]["reporte"]
+    if seguimiento:
+        for t in seguimiento["tarjetas"]:
+            t["antes"], t["despues"] = _extremos(t["puntos"])
     return render(request, "interfaz/reportes.html", {
         "seccion": "reportes",
-        "datos_demo": datos["demo"],
-        "grafico": _grafico_historial(historial),
-        "desde": historial[0]["fecha"] if historial else None,
-        "hasta": historial[-1]["fecha"] if historial else None,
-        "resumen": rep.resumen(),
-        "grupos": rep.grupos(),
+        "cultivo": rep.resumen_cultivo(),
+        "tendencia": secciones["tendencia"],
+        "seguimiento": secciones["seguimiento"],
+        "tendencia_general": _tendencia_general(tendencia["historial"]) if tendencia else None,
+        "recurrente": tendencia["ranking"][0] if tendencia and tendencia["ranking"] else None,
+        "casa_sombra": demo.CASA_SOMBRA,
     })
 
 
@@ -636,18 +670,20 @@ def malla(request):
         if request.GET.get("comparar"):
             anterior = rm.anterior(elegida["obj"])
             previa = rm.foto(anterior) if anterior else None
-    numeros = {f["id"]: f["numero"] for f in fotos}
+    # Solo las detecciones de la foto que está en el visor; al cambiar de foto, cambia la lista.
     detecciones = []
-    if sector:
-        for d in sorted(sector["danos"], key=lambda d: (d.estado != DanoMalla.Estado.PENDIENTE, -d.pk)):
-            detecciones.append({**rm.dano(d), "foto": numeros.get(d.imagen_id),
-                                "url_foto": _url_malla(fecha, sector["codigo"], d.imagen_id)})
+    if imagen:
+        for d in sorted((d for d in sector["danos"] if d.imagen_id == imagen["id"]),
+                        key=lambda d: (d.estado != DanoMalla.Estado.PENDIENTE, -d.pk)):
+            detecciones.append(rm.dano(d))
     return render(request, "interfaz/malla.html", {
         "seccion": "malla",
         "casa_sombra": demo.CASA_SOMBRA,
         "fechas": fechas,
         "fecha": fecha,
         "menu_vuelo": _menu_fechas("Vuelo exterior", fechas, fecha, lambda f: _url_malla(f)),
+        # «Descargar reporte»: el PDF de qué reparar en la malla (las roturas sin reparar de todos los vuelos).
+        "url_descargar": reverse("interfaz:reporte_pdf", args=["operativo-malla"]) if fechas else "",
         "datos_demo": bool(fecha) and rm.es_demo(fecha),
         "sectores": sectores,
         "esquema": rm.esquema(sectores),

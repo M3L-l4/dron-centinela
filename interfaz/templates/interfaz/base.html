@@ -6,7 +6,7 @@
 <title>Centinela · {% block titulo %}{% endblock %}</title>
 <link rel="stylesheet" href="{% static 'interfaz/vendor/bootstrap/bootstrap.min.css' %}">
 {# ?v=…: súbelo cada vez que cambie el CSS, así el navegador no usa una copia vieja guardada en caché. #}
-<link rel="stylesheet" href="{% static 'interfaz/css/centinela.css' %}?v=23">
+<link rel="stylesheet" href="{% static 'interfaz/css/centinela.css' %}?v=25">
 </head>
 <body>
 <div class="ct-frame">
@@ -18,7 +18,7 @@
       <a class="ct-nav-item" href="{% url 'interfaz:zonas' %}"{% if seccion == 'zonas' %} aria-current="page"{% endif %}><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg><span>Zonas e hileras</span></a>
       <a class="ct-nav-item" href="{% url 'interfaz:malla' %}"{% if seccion == 'malla' %} aria-current="page"{% endif %}><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 4.5 6.5v5.200c0 4.300 3.100 7.600 7.500 8.800 4.400-1.200 7.500-4.500 7.500-8.800V6.500z"/><path d="M9 9.500v7M12 9v8.500M15 9.500v7M7 12h10"/></svg><span>Malla antiáfido</span></a>
       <a class="ct-nav-item" href="{% url 'interfaz:cargas' %}"{% if seccion == 'cargas' %} aria-current="page"{% endif %}><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5"/><path d="M7.5 9.5 12 5l4.5 4.5"/><path d="M4.5 15.5v3A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5v-3"/></svg><span>Carga de imágenes</span></a>
-      <a class="ct-nav-item" href="{% url 'interfaz:reportes' %}"{% if seccion == 'reportes' %} aria-current="page"{% endif %}><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16"/><path d="M7 20v-6"/><path d="M12 20V6"/><path d="M17 20v-9"/></svg><span>Reportes</span></a>
+      <a class="ct-nav-item" href="{% url 'interfaz:reportes' %}"{% if seccion == 'reportes' %} aria-current="page"{% endif %}><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16"/><path d="M7 20v-6"/><path d="M12 20V6"/><path d="M17 20v-9"/></svg><span>Análisis</span></a>
     </nav>
   </div>
 </header>

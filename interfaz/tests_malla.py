@@ -225,3 +225,42 @@ class ZoomFotoTests(BaseMalla):
             Imagen.objects.filter(pk=self.imagen.pk).update(ruta_original=str(Path(media) / "cargas" / "no.jpg"))
             self.assertEqual(self.client.get(url).status_code, 404)
         self.assertEqual(self.client.get(reverse("interfaz:imagen_original", args=[999999])).status_code, 404)
+
+
+class DeteccionesPorFotoTests(BaseMalla):
+    """La lista «Detecciones en <sector>» muestra solo las de la foto que está en el visor."""
+
+    def setUp(self):
+        super().setUp()
+        self.otra = self.foto(2)
+        self.en_la_primera = self.dano(severidad="GRAVE")
+        self.en_la_segunda = self.dano(imagen=self.otra, severidad="LEVE", estado="CONFIRMADO", origen="MANUAL")
+
+    def ver(self, imagen):
+        return self.client.get(reverse("interfaz:malla"),
+                               {"fecha": FECHA.isoformat(), "sector": "TECHO-3", "imagen": imagen.pk})
+
+    def test_cada_foto_muestra_solo_sus_detecciones(self):
+        primera = self.ver(self.imagen)
+        self.assertEqual([d["id"] for d in primera.context["detecciones"]], [self.en_la_primera.pk])
+        self.assertEqual((primera.context["detecciones_pendientes"], primera.context["detecciones_resueltas"]), (1, 0))
+        self.assertContains(primera, "Detecciones en TECHO-3 · foto 1")
+        segunda = self.ver(self.otra)
+        self.assertEqual([d["id"] for d in segunda.context["detecciones"]], [self.en_la_segunda.pk])
+        self.assertContains(segunda, "Detecciones en TECHO-3 · foto 2")
+
+    def test_foto_sin_detecciones(self):
+        respuesta = self.ver(self.foto(3))
+        self.assertEqual(respuesta.context["detecciones"], [])
+        self.assertContains(respuesta, "Sin detecciones en esta foto. Cambia de foto para ver las demás.")
+
+    def test_confirmar_sigue_igual_y_vuelve_a_la_misma_foto(self):
+        respuesta = self.client.post(reverse("interfaz:malla_confirmar", args=[self.en_la_primera.pk]))
+        self.assertIn(f"imagen={self.imagen.pk}", respuesta["Location"])
+        self.assertEqual(DanoMalla.objects.get(pk=self.en_la_primera.pk).estado, "CONFIRMADO")
+
+    def test_descargar_reporte_de_que_reparar(self):
+        respuesta = self.ver(self.imagen)
+        self.assertContains(respuesta, 'href="/reportes/operativo-malla/pdf/"')
+        self.assertContains(respuesta, "Descargar reporte")
+

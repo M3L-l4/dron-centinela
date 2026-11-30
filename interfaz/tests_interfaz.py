@@ -147,19 +147,23 @@ class InicioReportesTests(JornadaFicticia):
         estados = {z["codigo"]: z["estado"]["texto"] for z in inicio.context["ultimos_analisis"]}
         self.assertEqual(estados["A-1"], "En proceso")
 
-    def test_reportes_no_muestra_barra_0_0_de_jornada_sin_clasificar(self):
+    def test_analisis_marca_la_jornada_sin_clasificar_en_vez_de_barra_0_0(self):
         anterior = self.vuelo("A-3", fecha=date(2026, 10, 5))
         self.resultado(anterior, 13, None, {"valida": False, "resumen": "datos insuficientes"})
-        grafico = self.client.get(reverse("interfaz:reportes")).context["grafico"]
-        self.assertEqual(grafico["etiquetas"], ["12 oct"])
-        self.assertEqual((grafico["observacion"], grafico["accion"]), ([0], [0]))
+        consulta = {"t-periodo": "personalizado", "t-desde": "2026-10-01", "t-hasta": "2026-10-31", "t-zona": "todas"}
+        respuesta = self.client.get(reverse("interfaz:reportes"), consulta)
+        historial = respuesta.context["tendencia"]["reporte"]["historial"]
+        self.assertEqual([(h["fecha"], h["clasificada"]) for h in historial],
+                         [(date(2026, 10, 5), False), (date(2026, 10, 12), True)])
+        self.assertContains(respuesta, 'class="ct-barra ct-barra--sin"')
+        self.assertIsNone(respuesta.context["tendencia_general"])  # una sola jornada clasificada: sin tendencia
 
-    def test_reportes_sin_jornadas_clasificadas(self):
+    def test_analisis_sin_jornadas_clasificadas(self):
         ResultadoHilera.objects.filter(nivel__isnull=False).update(nivel=None)
-        reportes = self.client.get(reverse("interfaz:reportes"))
-        self.assertEqual(reportes.context["grafico"]["etiquetas"], [])
-        self.assertContains(reportes, 'id="historial-vacio"')
-        self.assertNotContains(reportes, '<canvas id="grafico-historial"')
+        consulta = {"t-periodo": "personalizado", "t-desde": "2026-10-01", "t-hasta": "2026-10-31", "t-zona": "todas"}
+        respuesta = self.client.get(reverse("interfaz:reportes"), consulta)
+        self.assertFalse(any(h["clasificada"] for h in respuesta.context["tendencia"]["reporte"]["historial"]))
+        self.assertEqual(respuesta.context["cultivo"]["problemas"], 0)
 
 
 class UmbralEccTests(tests_vuelos.MediaTemporal):
@@ -183,9 +187,13 @@ class DatosDemoTests(TestCase):
         cargar_demo()
 
     def test_por_defecto_muestra_datos_de_ejemplo_con_etiqueta(self):
-        for nombre in ("inicio", "zonas", "cargas", "reportes"):
+        for nombre in ("inicio", "zonas", "cargas"):
             with self.subTest(nombre):
                 self.assertContains(self.client.get(reverse(f"interfaz:{nombre}")), "Datos de ejemplo")
+        # Con datos de ejemplo no hay reporte que descargar en Zonas.
+        self.assertNotContains(self.client.get(reverse("interfaz:zonas")), 'id="descargar-reporte"')
+        # Análisis, como los reportes, usa solo vuelos reales: sin ellos no muestra datos de ejemplo.
+        self.assertIsNone(self.client.get(reverse("interfaz:reportes")).context["cultivo"])
         cargas = self.client.get(reverse("interfaz:cargas"))
         self.assertEqual(len(cargas.context["filas"]), 5)
         self.assertEqual(self.client.get(reverse("interfaz:inicio")).context["zonas_evaluadas"], 8)
@@ -202,7 +210,7 @@ class DatosDemoTests(TestCase):
         self.assertEqual((inicio.context["imagenes"], inicio.context["zonas_evaluadas"]), (0, 0))
         self.assertContains(inicio, "Sin vuelos procesados")
         self.assertEqual(self.client.get(reverse("interfaz:cargas")).context["filas"], [])
-        self.assertEqual(self.client.get(reverse("interfaz:reportes")).context["grafico"]["etiquetas"], [])
+        self.assertIsNone(self.client.get(reverse("interfaz:reportes")).context["cultivo"])
         zonas = self.client.get(reverse("interfaz:zonas"))
         self.assertEqual(zonas.context["zona"]["metricas"]["estres"], "Sin datos")
 
@@ -320,8 +328,13 @@ class BotonesDeLaZonaTests(JornadaFicticia):
     def test_panel_enlaza_imagenes_y_comparacion(self):
         panel = self.client.get(reverse("interfaz:zonas"), {"zona": "A-1", "fecha": "2026-10-12", "parcial": 1})
         self.assertContains(panel, 'href="/zonas/A-1/imagenes/?fecha=2026-10-12"')
-        self.assertContains(panel, "/reportes/seguimiento/?hileras=")
-        self.assertContains(panel, "desde=2026-10-05&amp;hasta=2026-10-12")
+        self.assertContains(panel, "/reportes/?s-hileras=")
+        self.assertContains(panel, "s-desde=2026-10-05&amp;s-hasta=2026-10-12&amp;abrir=seguimiento#seguimiento")
+
+    def test_descargar_reporte_de_que_revisar_hoy(self):
+        respuesta = self.client.get(reverse("interfaz:zonas"), {"zona": "A-1", "fecha": "2026-10-12"})
+        self.assertContains(respuesta, 'href="/reportes/operativo-vuelo/pdf/?fecha=2026-10-12"')
+        self.assertContains(respuesta, "Descargar reporte")
 
     def test_imagenes_de_la_zona_por_hilera(self):
         respuesta = self.client.get(reverse("interfaz:zona_imagenes", args=["A-1"]), {"fecha": "2026-10-12"})
@@ -353,7 +366,7 @@ class BotonesDeLaZonaTests(JornadaFicticia):
         # Los botones quedan solo para esa hilera.
         self.assertContains(panel, 'href="/zonas/A-1/imagenes/?fecha=2026-10-12&amp;hilera=1"')
         pk = Hilera.objects.get(zona__nombre="A-1", numero=1).pk
-        self.assertContains(panel, f"/reportes/seguimiento/?hileras={pk}&amp;desde=")
+        self.assertContains(panel, f"/reportes/?s-hileras={pk}&amp;s-desde=")
 
     def test_manchas_bajo_el_umbral_no_se_marcan_en_la_foto(self):
         regiones = [{"x": 0.4, "y": 0.2, "w": 0.003, "h": 0.003, "etiqueta": "Anomalía detectada"}]

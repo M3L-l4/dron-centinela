@@ -29,8 +29,8 @@
 <section class="ct-card">
   <div class="ct-card-head">
     <div>
-      <h2 class="ct-card-title"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></svg>Detecciones en {{ sector.codigo }}</h2>
-      <p class="ct-card-sub">{% if detecciones %}{{ detecciones_pendientes }} por confirmar · {{ detecciones_resueltas }} resuelta{{ detecciones_resueltas|pluralize }}{% else %}Roturas detectadas o marcadas en este vuelo{% endif %}</p>
+      <h2 class="ct-card-title"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></svg>Detecciones en {{ sector.codigo }}{% if imagen %} · foto {{ imagen.numero }}{% endif %}</h2>
+      <p class="ct-card-sub">{% if detecciones %}{{ detecciones_pendientes }} por confirmar · {{ detecciones_resueltas }} resuelta{{ detecciones_resueltas|pluralize }}{% else %}Roturas detectadas o marcadas en la foto del visor{% endif %}</p>
     </div>
     <span class="ct-pill">{{ detecciones|length }}</span>
   </div>
@@ -40,7 +40,7 @@
     <li class="ct-list-item ct-deteccion-item ct-deteccion-item--{{ d.tono }}{% if d.pendiente %} ct-deteccion-item--pend{% endif %}{% if d.descartado %} ct-deteccion-item--descartada{% endif %}">
       <div class="ct-deteccion">
         <p class="ct-list-title">{% include "interfaz/parciales/badge.html" with nivel=d.tono texto=d.obj.get_severidad_display %} <span>{{ d.obj.get_origen_display }}</span></p>
-        <p class="ct-list-sub">{{ d.obj.get_estado_display }}{% if d.obj.confianza is not None %} · confianza {{ d.confianza }}{% endif %} · <a href="{{ d.url_foto }}" data-conservar-scroll>foto {{ d.foto }}</a></p>
+        <p class="ct-list-sub">{{ d.obj.get_estado_display }}{% if d.obj.confianza is not None %} · confianza {{ d.confianza }}{% endif %}</p>
         {% if d.obj.nota %}<p class="ct-caption">{{ d.obj.nota }}</p>{% endif %}
       </div>
       {% if d.resoluble %}
@@ -53,7 +53,7 @@
     {% endfor %}
   </ul>
   {% else %}
-  <p class="ct-caption">Sin detecciones en este sector.</p>
+  <p class="ct-caption">{% if imagen %}Sin detecciones en esta foto.{% if fotos|length > 1 %} Cambia de foto para ver las demás.{% endif %}{% else %}Sin detecciones en este sector.{% endif %}</p>
   {% endif %}
 </section>
 {% endif %}

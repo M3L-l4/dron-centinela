@@ -247,10 +247,8 @@ class ProcesarVuelosTests(MediaTemporal):
         self.assertContains(zona, "Posible causa por revisar")
         self.assertContains(zona, "Posible deficiencia nutricional")
         self.assertContains(zona, "/media/miniaturas/")
-        reportes = self.client.get(reverse("interfaz:reportes"))
-        grafico = reportes.context["grafico"]
-        self.assertEqual(len(grafico["etiquetas"]), 1)
-        self.assertEqual(sum(grafico["observacion"]) + sum(grafico["accion"]), 2)
+        cultivo = self.client.get(reverse("interfaz:reportes")).context["cultivo"]
+        self.assertEqual(cultivo["problemas"], 2)
         cargas = self.client.get(reverse("interfaz:cargas"))
         self.assertContains(cargas, "Analizado")
         self.assertNotContains(cargas, "sin clasificar")

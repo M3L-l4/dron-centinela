@@ -1,0 +1,14 @@
+{% comment %}Una columna de «antes / después» del seguimiento: un vuelo de la hilera con su nivel y sus índices.{% endcomment %}
+<article class="ct-punto{% if destacado %} ct-punto--despues{% endif %}">
+  <div class="ct-punto-cabeza">
+    <div>
+      <p class="ct-section-label">{{ etiqueta }}</p>
+      <h4 class="ct-punto-fecha">Vuelo del {{ p.fecha|date:"j \d\e F Y" }}</h4>
+    </div>
+    {% include "interfaz/parciales/badge.html" with nivel=p.nivel %}
+  </div>
+  <dl class="ct-punto-datos">
+    <div><dt>Vigor <small>NDVI</small></dt><dd>{{ p.ndvi_texto }}</dd></div>
+    <div><dt>Verdor <small>NDRE</small></dt><dd>{{ p.ndre_texto }}</dd></div>
+  </dl>
+</article>

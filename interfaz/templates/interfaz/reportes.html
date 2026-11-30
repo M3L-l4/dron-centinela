@@ -1,95 +1,75 @@
 {% extends "interfaz/base.html" %}
 {% load static %}
-{% block titulo %}Reportes{% endblock %}
+{% block titulo %}Análisis{% endblock %}
 {% block contenido %}
 <main class="ct-main">
   <header class="ct-topbar">
     <div class="ct-topbar-text">
-      <p class="ct-eyebrow"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7.5L19 8v12.5H7z"/><path d="M14.5 3.5V8H19"/><path d="M10 12.5h6M10 16h6"/><path d="M4.5 7v13.5"/></svg>Reportes</p>
-      <h1 class="ct-page-title">Reportes</h1>
-      <p class="ct-page-sub">Cómo están el cultivo y la malla según los últimos vuelos. En cada sección, «Ver reporte completo» muestra qué hay que hacer y permite descargarlo en PDF.</p>
+      <p class="ct-eyebrow"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16"/><path d="M7 20v-6"/><path d="M12 20V6"/><path d="M17 20v-9"/></svg>Análisis del cultivo</p>
+      <h1 class="ct-page-title">Análisis</h1>
+      <p class="ct-page-sub">Cómo ha ido el cultivo en los últimos vuelos y si las hileras intervenidas mejoraron · Casa sombra {{ casa_sombra }}</p>
     </div>
   </header>
 
-  {% with c=resumen.cultivo %}
-  <section class="ct-seccion" aria-labelledby="resumen-cultivo">
-    <div class="ct-seccion-head">
-      <div>
-        <h2 class="ct-seccion-titulo" id="resumen-cultivo"><span class="ct-kpi-icon">{% include "interfaz/reportes/_icono_reporte.html" with slug="seguimiento" %}</span>Cultivo</h2>
-        {% if c %}<p class="ct-seccion-sub">Último vuelo interior: {{ c.fecha|date:"j \d\e F Y" }} · {{ c.total }} hilera{{ c.total|pluralize }} analizada{{ c.total|pluralize }}</p>{% endif %}
+  {% if not cultivo %}
+  <section class="ct-card"><div class="ct-vacio"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16"/><path d="M7 20v-6"/><path d="M12 20V6"/><path d="M17 20v-9"/></svg><p class="ct-list-title">Todavía no hay vuelos interiores procesados</p><p class="ct-caption">El análisis usa solo datos reales: sube un vuelo interior en Carga de imágenes y espera a que se procese.</p></div></section>
+  {% else %}
+  {% with t=tendencia.reporte s=seguimiento.reporte %}
+  <section class="ct-kpis" aria-label="Resumen del análisis">
+    <div class="ct-card ct-kpi">
+      <div class="ct-kpi-top">
+        <span class="ct-kpi-icon ct-kpi-icon--warn"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 21 19.5H3z"/><path d="M12 10v4.5"/><path d="M12 17v.01"/></svg></span>
+        {% if cultivo.diferencia is not None %}<span class="ct-delta ct-delta--{% if cultivo.diferencia > 0 %}sube{% elif cultivo.diferencia < 0 %}baja{% else %}igual{% endif %}" title="Respecto del vuelo del {{ cultivo.anterior|date:'j b' }}">{% if cultivo.diferencia > 0 %}▲ {{ cultivo.diferencia_abs }} más{% elif cultivo.diferencia < 0 %}▼ {{ cultivo.diferencia_abs }} menos{% else %}= igual{% endif %}</span>{% endif %}
       </div>
-      {% if c %}<a class="btn btn-primary ct-btn" href="{% url 'interfaz:reporte' 'operativo-vuelo' %}">Ver reporte completo<svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>{% endif %}
+      <p class="ct-kpi-label">Hileras con problemas</p>
+      <p class="ct-kpi-value">{{ cultivo.problemas }}<small>de {{ cultivo.total }} hilera{{ cultivo.total|pluralize }}</small></p>
+      <p class="ct-kpi-note">Último vuelo, del {{ cultivo.fecha|date:"j \d\e F" }}{% if cultivo.anterior %} · comparado con el {{ cultivo.anterior|date:"j b" }}{% endif %}</p>
     </div>
-    {% if c %}
-    <div class="ct-seccion-cuerpo ct-seccion-cuerpo--3">
-      <section class="ct-card">
-        <div class="ct-card-head"><div><h3 class="ct-card-title">Cómo están las hileras</h3><p class="ct-card-sub">Vuelo del {{ c.fecha|date:"j b" }}</p></div>
-          {% if c.diferencia is not None %}<span class="ct-delta ct-delta--{% if c.diferencia > 0 %}sube{% elif c.diferencia < 0 %}baja{% else %}igual{% endif %}" title="Hileras con problemas respecto del vuelo del {{ c.anterior|date:'j b' }}">{% if c.diferencia > 0 %}▲ {{ c.diferencia_abs }} más{% elif c.diferencia < 0 %}▼ {{ c.diferencia_abs }} menos{% else %}= igual{% endif %} que el {{ c.anterior|date:"j b" }}</span>{% endif %}
-        </div>
-        {% include "interfaz/reportes/_dona.html" with d=c.dona unidad="hileras" %}
-      </section>
-      {% include "interfaz/reportes/_grafico_historial.html" %}
-      <section class="ct-card">
-        <div class="ct-card-head"><div><h3 class="ct-card-title">Lo más urgente</h3><p class="ct-card-sub">{{ c.problemas }} hilera{{ c.problemas|pluralize }} con problemas</p></div></div>
-        {% if c.urgentes %}
-        <ul class="ct-resumen-lista">
-          {% for u in c.urgentes %}<li>{% include "interfaz/parciales/badge.html" with nivel=u.nivel texto=u.etiqueta %}<div><b>Zona {{ u.zona }} · Hilera {{ u.hilera }}</b><span>{{ u.frase }}</span></div></li>{% endfor %}
-        </ul>
-        {% if c.mas_urgentes %}<p class="ct-caption">y {{ c.mas_urgentes }} más en el reporte completo.</p>{% endif %}
-        <div class="ct-resumen-causa">
-          <span class="ct-resumen-causa-titulo">Causa probable</span>
-          <div class="ct-barra-apilada">{% for p in c.tipos %}<span class="ct-seg ct-seg--{{ p.clave }}" style="width:{{ p.ancho }}%" title="{{ p.texto }}: {{ p.n }}"></span>{% endfor %}</div>
-          <p class="ct-barras-leyenda">{% for p in c.tipos %}<span class="ct-leyenda ct-leyenda--{{ p.clave }}">{{ p.texto }} · <b>{{ p.n }}</b></span>{% endfor %}</p>
-        </div>
-        {% else %}
-        <div class="ct-vacio ct-vacio--ok"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m8 12.2 2.8 2.8 5.2-5.6"/></svg><p class="ct-caption">Todas las hileras analizadas se ven normales.</p></div>
-        {% endif %}
-      </section>
+    <div class="ct-card ct-kpi">
+      <div class="ct-kpi-top">
+        <span class="ct-kpi-icon ct-kpi-icon--danger"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></span>
+      </div>
+      <p class="ct-kpi-label">Hilera que más repite problemas</p>
+      {% if recurrente %}
+      <p class="ct-kpi-value">Zona {{ recurrente.zona }}<small>Hilera {{ recurrente.hilera }}</small></p>
+      <p class="ct-kpi-note">Con problemas en {{ recurrente.veces }} de {{ t.vuelos }} vuelo{{ t.vuelos|pluralize }} del período</p>
+      {% else %}
+      <p class="ct-kpi-value">—</p>
+      <p class="ct-kpi-note">Ninguna hilera tuvo problemas en el período</p>
+      {% endif %}
     </div>
-    {% else %}
-    {% include "interfaz/reportes/_resumen_vacio.html" with titulo="Todavía no hay vuelos interiores procesados" texto="Cuando se suba y procese un vuelo interior, aquí verá el estado de las hileras, cómo han cambiado y cuáles revisar primero." %}
-    {% if grafico.etiquetas %}{% include "interfaz/reportes/_grafico_historial.html" %}{% endif %}
-    {% endif %}
+    <div class="ct-card ct-kpi">
+      <div class="ct-kpi-top">
+        <span class="ct-kpi-icon"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m8 12.2 2.8 2.8 5.2-5.6"/></svg></span>
+      </div>
+      <p class="ct-kpi-label">Hileras que mejoraron</p>
+      {% if s and s.tarjetas %}
+      <p class="ct-kpi-value">{{ s.conteo.mejoro }}<small>de {{ s.tarjetas|length }} en seguimiento</small></p>
+      <p class="ct-kpi-note">{{ s.subtitulo }}</p>
+      {% else %}
+      <p class="ct-kpi-value">—</p>
+      <p class="ct-kpi-note">Elige hileras en «Seguimiento post-intervención»</p>
+      {% endif %}
+    </div>
+    <div class="ct-card ct-kpi">
+      <div class="ct-kpi-top">
+        <span class="ct-kpi-icon ct-kpi-icon--neutro"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17"/><path d="M8 3v4"/><path d="M16 3v4"/></svg></span>
+      </div>
+      <p class="ct-kpi-label">Vuelos analizados</p>
+      <p class="ct-kpi-value">{% if t %}{{ t.vuelos }}{% else %}—{% endif %}<small>en el período</small></p>
+      <p class="ct-kpi-note">{% if t %}{{ t.subtitulo }}{% else %}Revisa los filtros de la tendencia{% endif %}</p>
+    </div>
   </section>
   {% endwith %}
 
-  {% with m=resumen.malla %}
-  <section class="ct-seccion" aria-labelledby="resumen-malla">
-    <div class="ct-seccion-head">
-      <div>
-        <h2 class="ct-seccion-titulo" id="resumen-malla"><span class="ct-kpi-icon">{% include "interfaz/reportes/_icono_reporte.html" with slug="auditoria-malla" %}</span>Malla antiáfido</h2>
-        {% if m %}<p class="ct-seccion-sub">Último vuelo exterior: {{ m.fecha|date:"j \d\e F Y" }} · {{ m.auditoria.revisados }} de {{ m.auditoria.total }} sectores revisados</p>{% endif %}
-      </div>
-      {% if m %}<a class="btn btn-primary ct-btn" href="{% url 'interfaz:reporte' 'operativo-malla' %}">Ver reporte completo<svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>{% endif %}
-    </div>
-    {% if m %}
-    <div class="ct-seccion-cuerpo ct-seccion-cuerpo--1-2">
-      <section class="ct-card">
-        <div class="ct-card-head"><div><h3 class="ct-card-title">Cómo están los sectores</h3><p class="ct-card-sub">Vuelo del {{ m.fecha|date:"j b" }}</p></div></div>
-        {% include "interfaz/reportes/_dona.html" with d=m.dona unidad="sectores" %}
-      </section>
-    <section class="ct-card">
-      <div class="ct-card-head">
-        <div><h3 class="ct-card-title">Dónde están las roturas sin reparar</h3><p class="ct-card-sub">Por sector y gravedad, de todos los vuelos exteriores</p></div>
-        <span class="ct-resumen-total"><b>{{ m.por_reparar }}</b> rotura{{ m.por_reparar|pluralize }}</span>
-      </div>
-      {% if m.sectores %}
-      <div class="ct-barra-apilada ct-barra-apilada--grande">{% for p in m.gravedad %}<span class="ct-seg ct-seg--{{ p.clave }}" style="width:{{ p.ancho }}%" title="{{ p.texto }}: {{ p.n }}">{{ p.n }}</span>{% endfor %}</div>
-      <p class="ct-barras-leyenda"><span class="ct-leyenda ct-leyenda--danger">Grave · <b>{{ m.conteo_reparar.Grave }}</b></span><span class="ct-leyenda ct-leyenda--warn">Moderada · <b>{{ m.conteo_reparar.Moderada }}</b></span><span class="ct-leyenda ct-leyenda--leve">Leve · <b>{{ m.conteo_reparar.Leve }}</b></span></p>
-      <ul class="ct-sectores-barras">
-        {% for x in m.sectores %}<li><span class="ct-sectores-barras-nombre"><b>{{ x.descripcion }}</b><small>{{ x.codigo }}</small></span><span class="ct-sectores-barras-pista"><span class="ct-barra-apilada" style="width:{{ x.ancho }}%">{% for p in x.partes %}<span class="ct-seg ct-seg--{{ p.clave }}" style="width:{{ p.ancho }}%" title="{{ p.texto }}: {{ p.n }}"></span>{% endfor %}</span></span><b class="ct-sectores-barras-n">{{ x.total }}</b></li>{% endfor %}
-      </ul>
-      {% else %}
-      <div class="ct-vacio ct-vacio--ok"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m8 12.2 2.8 2.8 5.2-5.6"/></svg><p class="ct-caption">No hay roturas pendientes de reparar.</p></div>
-      {% endif %}
-    </section>
-    </div>
-    {% else %}
-    {% include "interfaz/reportes/_resumen_vacio.html" with titulo="Todavía no hay vuelos exteriores procesados" texto="Cuando se suba y procese un vuelo exterior, aquí verá el estado de cada sector de la malla y las roturas por reparar." %}
-    {% endif %}
-  </section>
-  {% endwith %}
+  <div class="ct-acordeones">
+    {% include "interfaz/analisis/tendencia.html" with sec=tendencia %}
+    {% include "interfaz/analisis/seguimiento.html" with sec=seguimiento %}
+  </div>
+
+  <p class="ct-analisis-pie"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5"/><path d="M12 8v.01"/></svg><span>Para saber qué hileras revisar hoy en terreno, entra a <a href="{% url 'interfaz:zonas' %}">Zonas e hileras</a>; ahí también se descarga ese reporte.</span></p>
+  {% endif %}
 </main>
 {% endblock %}
-{% block scripts %}<script src="{% static 'interfaz/vendor/chartjs/chart.umd.min.js' %}"></script>
-<script src="{% static 'interfaz/js/reportes.js' %}"></script>{% endblock %}
+{% block scripts %}<script src="{% static 'interfaz/js/reportes_filtros.js' %}?v=3"></script>
+<script src="{% static 'interfaz/js/analisis.js' %}"></script>{% endblock %}

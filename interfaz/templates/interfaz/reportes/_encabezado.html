@@ -6,7 +6,7 @@
     <p class="ct-reporte-lugar">Casa sombra · {{ casa_sombra }}</p>
   </div>
   <dl class="ct-reporte-meta">
-    <div><dt>Filtros</dt><dd>{{ reporte.filtro_texto }}</dd></div>
+    {% if en_pdf %}<div><dt>Filtros</dt><dd>{{ reporte.filtro_texto }}</dd></div>{% endif %}
     <div><dt>Generado</dt><dd>{{ generado|date:"d/m/Y H:i" }}</dd></div>
   </dl>
 </header>

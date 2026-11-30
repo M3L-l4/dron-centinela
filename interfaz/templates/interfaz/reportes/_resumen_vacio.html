@@ -1,9 +1,0 @@
-{% comment %}Tarjeta del resumen cuando todavía no hay vuelos de ese tipo. titulo, texto.{% endcomment %}
-<section class="ct-card ct-resumen-vacio">
-  <span class="ct-resumen-vacio-icono"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5V4.5"/><path d="m7.5 9 4.5-4.5L16.5 9"/><path d="M4.5 15v4.5h15V15"/></svg></span>
-  <div class="ct-resumen-vacio-texto">
-    <h3 class="ct-card-title">{{ titulo }}</h3>
-    <p class="ct-card-sub">{{ texto }}</p>
-  </div>
-  <a class="btn btn-primary ct-btn" href="{% url 'interfaz:cargas' %}">Ir a Carga de imágenes</a>
-</section>

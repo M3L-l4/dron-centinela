@@ -9,7 +9,10 @@
       <h1 class="ct-page-title">Zonas e hileras</h1>
       <p class="ct-page-sub">Casa sombra · {{ casa_sombra }}</p>
     </div>
-    {% include "interfaz/parciales/selector_vuelo.html" %}
+    <div class="ct-topbar-actions">
+      {% include "interfaz/parciales/selector_vuelo.html" %}
+      {% if url_descargar %}<a class="btn btn-primary ct-btn ct-btn--descargar" id="descargar-reporte" href="{{ url_descargar }}" title="PDF con las hileras que hay que revisar en este vuelo"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 10.5 12 15l4.5-4.5"/><path d="M4.5 19.5h15"/></svg>Descargar reporte</a>{% endif %}
+    </div>
   </header>
   {% include "interfaz/parciales/aviso_vuelo.html" %}
 
