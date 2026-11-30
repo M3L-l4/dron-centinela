@@ -59,7 +59,7 @@ def _foto(resultado):
     foto = {"viewbox": f"0 0 {ANCHO_FOTO} {ALTO_FOTO}", "hilera": resultado.hilera.numero, "detecciones": []}
     if imagen and imagen.ruta_miniatura:
         foto["url"] = settings.MEDIA_URL + imagen.ruta_miniatura
-    for region in resultado.motivo.get("regiones", []):
+    for region in lenguaje.manchas_visibles(resultado):
         foto["detecciones"].append({
             "x": round(region["x"] * ANCHO_FOTO, 1), "y": round(region["y"] * ALTO_FOTO, 1),
             "w": max(round(region["w"] * ANCHO_FOTO, 1), 4), "h": max(round(region["h"] * ALTO_FOTO, 1), 4),
@@ -79,7 +79,7 @@ def _resumen(resultado):
         partes.append("NDRE bajo")
     if any("GNDVI" in a for a in activadas):
         partes.append("GNDVI bajo")
-    n = len(motivo.get("regiones", []))
+    n = len(lenguaje.manchas_visibles(resultado))
     if n:
         partes.append(f"{n} anomalía{'s' if n != 1 else ''} detectada{'s' if n != 1 else ''}")
     causa = CAUSA.get(resultado.tipo_alerta, "")
@@ -254,7 +254,7 @@ def _zonas(fecha, actuales, previos):
     for zona in Zona.objects.all():
         propios = sorted((r for r in actuales if r.hilera.zona_id == zona.pk), key=lambda r: r.hilera.numero)
         alertas = [{
-            "hilera": r.hilera.numero, "nivel": nivel(r), "detecciones": len(r.motivo.get("regiones", [])),
+            "hilera": r.hilera.numero, "nivel": nivel(r), "detecciones": len(lenguaje.manchas_visibles(r)),
             "resumen": _resumen(r), "ndvi": r.ndvi, "ndre": r.ndre, "tendencia": _tendencia(r, previos),
             "foto": _foto(r),
         } for r in propios if nivel(r) in ("warn", "danger")]
@@ -376,7 +376,7 @@ def _detalle(fechas):
     for fecha in fechas:
         for r in sorted(resultados_de(fecha), key=lambda r: GRAVEDAD[nivel(r)], reverse=True):
             filas.append({"fecha": fecha, "zona": r.hilera.zona.nombre, "hilera": r.hilera.numero,
-                          "imagenes": r.n_disparos, "anomalias": len(r.motivo.get("regiones", [])), "nivel": nivel(r)})
+                          "imagenes": r.n_disparos, "anomalias": len(lenguaje.manchas_visibles(r)), "nivel": nivel(r)})
             if len(filas) == 7:
                 return filas
     return filas

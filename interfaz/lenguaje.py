@@ -39,6 +39,16 @@ def _plural(n, singular, plural):
     return singular if n == 1 else plural
 
 
+def manchas_visibles(resultado):
+    """Recuadros de manchas que vale la pena mostrar: solo si el daño foliar llegó al umbral de
+    observación. Por debajo, lo marcado son puntos sueltos (brillos en frutos, cicatrices de poda en
+    tallos) y contradiría el "no se ven hojas amarillas, cafés ni secas"."""
+    motivo = resultado.motivo or {}
+    if "daño foliar %" not in motivo.get("activadas", []):
+        return []
+    return motivo.get("regiones", [])
+
+
 def observaciones(resultado):
     """Lo que se vio en la hilera, en frases cortas. Una hilera normal devuelve una sola frase."""
     if resultado.nivel is None:
@@ -53,7 +63,7 @@ def observaciones(resultado):
         dano = resultado.dano_foliar_pct
         texto = f"Cerca del {round(dano)} %" if dano else "Una parte"
         frases.append(f"{texto} de las hojas se ve amarillo, café o seco.")
-    regiones = len(resultado.motivo.get("regiones", []))
+    regiones = len(manchas_visibles(resultado))
     if regiones:
         frases.append(f"Se {_plural(regiones, 'marcó', 'marcaron')} {regiones} "
                       f"{_plural(regiones, 'zona', 'zonas')} con manchas en la foto.")

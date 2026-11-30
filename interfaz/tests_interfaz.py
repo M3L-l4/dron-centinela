@@ -355,6 +355,21 @@ class BotonesDeLaZonaTests(JornadaFicticia):
         pk = Hilera.objects.get(zona__nombre="A-1", numero=1).pk
         self.assertContains(panel, f"/reportes/seguimiento/?hileras={pk}&amp;desde=")
 
+    def test_manchas_bajo_el_umbral_no_se_marcan_en_la_foto(self):
+        regiones = [{"x": 0.4, "y": 0.2, "w": 0.003, "h": 0.003, "etiqueta": "Anomalía detectada"}]
+        self.resultado(self.actual, 2, "VERDE", {"valida": True, "activadas": [], "regiones": regiones,
+                                                 "referencia_limitada": True})
+        self.resultado(self.actual, 3, "AMARILLO", {"valida": True, "activadas": ["daño foliar %"],
+                                                    "regiones": regiones})
+        sana = self.client.get(reverse("interfaz:zonas"),
+                               {"zona": "A-1", "hilera": 2, "fecha": "2026-10-12", "parcial": 1})
+        self.assertEqual(sana.context["hilera_sel"]["foto"]["detecciones"], [])
+        self.assertNotContains(sana, "con manchas en la foto")
+        manchada = self.client.get(reverse("interfaz:zonas"),
+                                   {"zona": "A-1", "hilera": 3, "fecha": "2026-10-12", "parcial": 1})
+        self.assertEqual(len(manchada.context["hilera_sel"]["foto"]["detecciones"]), 1)
+        self.assertContains(manchada, "Se marcó 1 zona con manchas en la foto.")
+
     def test_hilera_sin_fotos_en_el_vuelo(self):
         panel = self.client.get(reverse("interfaz:zonas"),
                                 {"zona": "A-1", "hilera": 4, "fecha": "2026-10-12", "parcial": 1})
