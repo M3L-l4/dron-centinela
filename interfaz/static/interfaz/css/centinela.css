@@ -302,6 +302,14 @@ select.ct-select-nativo{position:absolute;left:0;bottom:0;width:1px;height:1px;o
 .ct-chip--warn{border-color:var(--status-warn);background:var(--status-warn-soft);color:var(--status-warn-ink)}
 .ct-chip--danger{border-color:var(--status-danger);background:var(--status-danger-soft);color:var(--status-danger-ink)}
 .ct-chip--sin{border-style:dashed;border-color:var(--ink-muted);background:var(--surface-sunken);color:var(--ink-muted)}
+a.ct-chip{text-decoration:none;cursor:pointer;transition:box-shadow .12s,transform .12s}
+a.ct-chip:hover{transform:translateY(-1px);box-shadow:0 2px 6px rgb(0 0 0 / .12)}
+a.ct-chip:focus-visible{outline:3px solid var(--select);outline-offset:2px}
+.ct-chip--sel{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--select)}
+a.ct-chip--sel:hover{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--select)}
+.ct-panel-volver{margin-bottom:var(--space-1)}
+.ct-hallazgos{margin:0;padding-left:1.1em;font-size:13.5px;line-height:1.5}
+.ct-hallazgos li+li{margin-top:2px}
 .ct-section-label{font:var(--text-eyebrow);letter-spacing:.07em;text-transform:uppercase;color:var(--ink-muted)}
 
 /* Fotografía con detecciones */
@@ -349,6 +357,9 @@ select.ct-select-nativo{position:absolute;left:0;bottom:0;width:1px;height:1px;o
 .ct-hilera--danger .ct-hilera-icono{color:var(--status-danger);fill:var(--surface)}
 .ct-hilera--warn .ct-hilera-cod,.ct-hilera--danger .ct-hilera-cod{opacity:1}
 .ct-hilera--sin{background:var(--surface-sunken);border:1px dashed var(--ink-soft);color:var(--ink-muted)}
+.ct-hilera{cursor:pointer}
+.ct-hilera:hover{filter:brightness(.96)}
+.ct-hilera[aria-current]{box-shadow:0 0 0 2px var(--select)}
 /* Zona seleccionada: borde azul, fondo suave y pestaña "Seleccionada" */
 .ct-zona[aria-current]{border:2px solid var(--select);padding:9.5px;background:var(--select-soft);box-shadow:0 0 0 4px rgba(31,95,209,.12)}
 .ct-zona[aria-current] .zone-label,.ct-zona[aria-current] .ct-zona-hil{color:var(--select)}

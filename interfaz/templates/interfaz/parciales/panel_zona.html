@@ -1,4 +1,29 @@
-<p class="ct-section-label">Inspección focalizada</p>
+{% load centinela %}<p class="ct-section-label">Inspección focalizada</p>
+{% if hilera_sel %}
+<a class="ct-link-arrow ct-panel-volver" href="?zona={{ zona.codigo }}{% if fecha_param %}&amp;fecha={{ fecha_param }}{% endif %}" data-zona-volver="{{ zona.codigo }}"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5"/><path d="m11 6-6 6 6 6"/></svg>Toda la zona {{ zona.codigo }}</a>
+<div class="ct-panel-head mt-1">
+  <h2 class="ct-panel-title">Hilera {{ hilera_sel.numero }}</h2>
+  {% include "interfaz/parciales/badge.html" with nivel=hilera_sel.nivel %}
+</div>
+<p class="ct-muted mb-3">Zona {{ zona.codigo }} · {{ zona.tramo }}</p>
+{% if hilera_sel.foto.url or hilera_sel.foto.fondo %}{% include "interfaz/parciales/foto.html" with foto=hilera_sel.foto clase="ct-photo--panel" etiquetas=True leyenda=True %}{% endif %}
+<p class="ct-section-label" style="margin:{% if hilera_sel.foto.url or hilera_sel.foto.fondo %}var(--space-4){% else %}0{% endif %} 0 var(--space-2)">Qué se vio</p>
+<ul class="ct-hallazgos">{% for f in hilera_sel.frases %}<li>{{ f }}</li>{% endfor %}</ul>
+<dl class="mt-3">
+  <div class="ct-dl-row"><dt>Qué hacer</dt><dd>{{ hilera_sel.que_hacer }}</dd></div>
+  {% if hilera_sel.causa %}<div class="ct-dl-row"><dt>Posible causa por revisar</dt><dd>{{ hilera_sel.causa }}</dd></div>{% endif %}
+  {% if hilera_sel.tendencia %}<div class="ct-dl-row"><dt>Comparada con el vuelo anterior</dt><dd>{{ hilera_sel.tendencia }}</dd></div>{% endif %}
+  <div class="ct-dl-row"><dt>Última captura</dt><dd>{{ zona.ultima_captura|date:"d/M"|default:"—" }}</dd></div>
+  <div class="ct-dl-row"><dt>Nivel de daño foliar</dt><dd>{% if hilera_sel.metricas.dano_foliar is not None %}{{ hilera_sel.metricas.dano_foliar|floatformat:1 }}%{% else %}—{% endif %}</dd></div>
+  <div class="ct-dl-row"><dt>NDVI</dt><dd>{% if hilera_sel.metricas.ndvi is not None %}{{ hilera_sel.metricas.ndvi|floatformat:2 }}{% else %}—{% endif %}</dd></div>
+  <div class="ct-dl-row"><dt>NDRE</dt><dd>{% if hilera_sel.metricas.ndre is not None %}{{ hilera_sel.metricas.ndre|floatformat:2 }}{% else %}—{% endif %}</dd></div>
+  {% if hilera_sel.metricas.imagenes is not None %}<div class="ct-dl-row"><dt>Disparos analizados</dt><dd>{{ hilera_sel.metricas.imagenes }}</dd></div>{% endif %}
+  {% if hilera_sel.motivo %}<div class="ct-dl-row"><dt>Detalle técnico</dt><dd>{{ hilera_sel.motivo }}</dd></div>
+  <div class="ct-dl-row"><dt>Calibración</dt><dd>Calibración: {{ hilera_sel.calibracion }}</dd></div>{% endif %}
+  {% for a in hilera_sel.advertencias %}<div class="ct-dl-row"><dt>Advertencia</dt><dd>{{ a }}</dd></div>{% endfor %}
+</dl>
+{% if zona.real %}<p class="ct-caption mt-2">Los hallazgos son posibles causas por revisar en terreno, no diagnósticos.</p>{% endif %}
+{% else %}
 <div class="ct-panel-head mt-1">
   <h2 class="ct-panel-title">Zona {{ zona.codigo }}</h2>
   {% include "interfaz/parciales/badge.html" with nivel=zona.nivel %}
@@ -20,12 +45,14 @@
   {% endif %}
 </dl>
 {% if zona.real %}<p class="ct-caption mt-2">Los hallazgos son posibles causas por revisar en terreno, no diagnósticos.</p>{% endif %}
-<p class="ct-section-label" style="margin:var(--space-4) 0 var(--space-2)">Hileras de la zona</p>
+{% endif %}
+<p class="ct-section-label" style="margin:var(--space-4) 0 var(--space-1)">Hileras de la zona</p>
+<p class="ct-caption mb-2">Toca una hilera para revisarla por separado.</p>
 <div class="ct-chips">
-  {% for h in zona.hileras %}<span class="ct-chip{% if h.nivel != 'ok' %} ct-chip--{{ h.nivel }}{% endif %}"{% if h.nivel == 'sin' %} title="Sin clasificar"{% endif %}>{{ h.numero }}</span>{% endfor %}
+  {% for h in zona.hileras %}<a class="ct-chip{% if h.nivel != 'ok' %} ct-chip--{{ h.nivel }}{% endif %}{% if hilera_sel.numero == h.numero %} ct-chip--sel{% endif %}" href="?zona={{ zona.codigo }}&amp;hilera={{ h.numero }}{% if fecha_param %}&amp;fecha={{ fecha_param }}{% endif %}" data-zona="{{ zona.codigo }}" data-hilera="{{ h.numero }}" aria-label="Hilera {{ h.numero }} · {{ h.nivel|texto_nivel }}" title="Hilera {{ h.numero }} · {{ h.nivel|texto_nivel }}"{% if hilera_sel.numero == h.numero %} aria-current="true"{% endif %}>{{ h.numero }}</a>{% endfor %}
 </div>
 <div class="ct-panel-acciones">
-  <a class="btn btn-primary ct-btn w-100" href="{{ url_imagenes }}"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 17 5-5 4 4 3-3 4.5 4.5"/></svg>Ver imágenes de la zona</a>
+  <a class="btn btn-primary ct-btn w-100" href="{{ url_imagenes }}"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 17 5-5 4 4 3-3 4.5 4.5"/></svg>Ver imágenes de la {% if hilera_sel %}hilera{% else %}zona{% endif %}</a>
   {% if url_comparar %}<a class="btn btn-outline-primary ct-btn w-100" href="{{ url_comparar }}"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="7" height="15" rx="1.5"/><rect x="13.5" y="4.5" width="7" height="15" rx="1.5"/></svg>Comparar con vuelo anterior</a>
   {% else %}<button type="button" class="btn btn-outline-primary ct-btn w-100" disabled title="Hace falta un vuelo anterior procesado"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="7" height="15" rx="1.5"/><rect x="13.5" y="4.5" width="7" height="15" rx="1.5"/></svg>Comparar con vuelo anterior</button>{% endif %}
 </div>

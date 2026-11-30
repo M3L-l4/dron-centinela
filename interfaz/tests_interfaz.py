@@ -335,6 +335,54 @@ class BotonesDeLaZonaTests(JornadaFicticia):
     def test_zona_inexistente(self):
         self.assertEqual(self.client.get(reverse("interfaz:zona_imagenes", args=["Z-9"])).status_code, 404)
 
+    def test_las_hileras_del_panel_se_pueden_elegir(self):
+        panel = self.client.get(reverse("interfaz:zonas"), {"zona": "A-1", "fecha": "2026-10-12", "parcial": 1})
+        self.assertContains(panel, 'href="?zona=A-1&amp;hilera=1&amp;fecha=2026-10-12"')
+        self.assertContains(panel, 'data-hilera="6"')
+
+    def test_panel_de_una_hilera(self):
+        panel = self.client.get(reverse("interfaz:zonas"),
+                                {"zona": "A-1", "hilera": 1, "fecha": "2026-10-12", "parcial": 1})
+        self.assertEqual(panel.context["hilera_sel"]["nivel"], "danger")
+        self.assertContains(panel, "Hilera 1</h2>")
+        self.assertContains(panel, "Las hojas están menos verdes que en el resto de las hileras.")
+        self.assertContains(panel, "Revisar hoy en terreno.")
+        self.assertContains(panel, "Nueva en este vuelo")
+        self.assertContains(panel, "Toda la zona A-1")
+        self.assertContains(panel, 'aria-current="true">1</a>')
+        # Los botones quedan solo para esa hilera.
+        self.assertContains(panel, 'href="/zonas/A-1/imagenes/?fecha=2026-10-12&amp;hilera=1"')
+        pk = Hilera.objects.get(zona__nombre="A-1", numero=1).pk
+        self.assertContains(panel, f"/reportes/seguimiento/?hileras={pk}&amp;desde=")
+
+    def test_hilera_sin_fotos_en_el_vuelo(self):
+        panel = self.client.get(reverse("interfaz:zonas"),
+                                {"zona": "A-1", "hilera": 4, "fecha": "2026-10-12", "parcial": 1})
+        self.assertEqual(panel.context["hilera_sel"]["nivel"], "sin")
+        self.assertContains(panel, "Esta hilera no se fotografió en este vuelo.")
+
+    def test_hilera_de_otra_zona_muestra_la_zona(self):
+        panel = self.client.get(reverse("interfaz:zonas"), {"zona": "A-1", "hilera": 15, "parcial": 1})
+        self.assertIsNone(panel.context["hilera_sel"])
+        self.assertContains(panel, "Zona A-1</h2>")
+
+    def test_imagenes_de_una_sola_hilera(self):
+        otra = Hilera.objects.get(zona__nombre="A-1", numero=2)
+        imagen = self.disparo(self.actual, 3, True)
+        imagen.hilera, imagen.ruta_miniatura = otra, f"miniaturas/{self.actual.pk}/3.jpg"
+        imagen.save()
+        url = reverse("interfaz:zona_imagenes", args=["A-1"])
+        self.assertEqual(len(self.client.get(url, {"fecha": "2026-10-12"}).context["grupos"]), 2)
+        respuesta = self.client.get(url, {"fecha": "2026-10-12", "hilera": 2})
+        self.assertEqual([g["titulo"] for g in respuesta.context["grupos"]], ["Hilera 2"])
+        self.assertContains(respuesta, "Imágenes de la hilera 2")
+        self.assertContains(respuesta, "Volver a la hilera")
+        self.assertContains(respuesta, 'href="/zonas/?zona=A-1&amp;hilera=2&amp;fecha=2026-10-12"')
+
+    def test_hilera_marcada_en_el_mapa(self):
+        pagina = self.client.get(reverse("interfaz:zonas"), {"zona": "A-1", "hilera": 1, "fecha": "2026-10-12"})
+        self.assertContains(pagina, 'data-hilera="1" title="Hilera 1 · Acción inmediata" aria-current="true"')
+
     def test_sin_vuelo_anterior_el_boton_de_comparar_queda_desactivado(self):
         Vuelo.objects.filter(fecha=date(2026, 10, 5)).delete()
         panel = self.client.get(reverse("interfaz:zonas"), {"zona": "A-1", "parcial": 1})

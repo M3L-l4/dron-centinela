@@ -33,7 +33,7 @@
         <div class="ct-mapa-fila">{% for z in mapa_sur %}{% include "interfaz/parciales/zona_mapa.html" %}{% endfor %}</div>
         <p class="ct-mapa-tramo">Tramo sur</p>
       </nav>
-      <p class="ct-card-foot"><span>Toca una zona para ver su detalle. El borde azul marca la zona seleccionada.</span></p>
+      <p class="ct-card-foot"><span>Toca una zona o una hilera para ver su detalle. El borde azul marca lo seleccionado.</span></p>
     </section>
     <aside class="ct-card ct-aside--zona" id="panel-zona" aria-live="polite">
       {% if zona %}{% include "interfaz/parciales/panel_zona.html" %}{% else %}<p class="ct-caption">No hay zonas en la base de datos. Ejecuta <code>python manage.py cargar_demo</code>.</p>{% endif %}

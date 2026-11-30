@@ -1,15 +1,15 @@
 {% extends "interfaz/base.html" %}
-{% block titulo %}Imágenes de la zona {{ zona.codigo }}{% endblock %}
+{% block titulo %}Imágenes de la {% if hilera %}hilera {{ hilera }} · zona{% else %}zona{% endif %} {{ zona.codigo }}{% endblock %}
 {% block contenido %}
 <main class="ct-main">
   <header class="ct-topbar">
     <div class="ct-topbar-text">
       <p class="ct-eyebrow"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 17 5-5 4 4 3-3 4.5 4.5"/></svg>Zonas e hileras {% include "interfaz/parciales/etiqueta_demo.html" %}</p>
-      <h1 class="ct-page-title">Imágenes de la zona {{ zona.codigo }}</h1>
-      <p class="ct-page-sub">{% if fecha %}Vuelo del {{ fecha|date:"j \d\e F Y" }} · {% endif %}{{ total }} foto{{ total|pluralize }}</p>
+      <h1 class="ct-page-title">{% if hilera %}Imágenes de la hilera {{ hilera }}{% else %}Imágenes de la zona {{ zona.codigo }}{% endif %}</h1>
+      <p class="ct-page-sub">{% if hilera %}Zona {{ zona.codigo }} · {% endif %}{% if fecha %}Vuelo del {{ fecha|date:"j \d\e F Y" }} · {% endif %}{{ total }} foto{{ total|pluralize }}</p>
     </div>
     <div class="ct-topbar-actions">
-      <a class="btn btn-outline-primary ct-btn" href="{{ volver }}"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5"/><path d="m11 6-6 6 6 6"/></svg>Volver a la zona</a>
+      <a class="btn btn-outline-primary ct-btn" href="{{ volver }}"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5"/><path d="m11 6-6 6 6 6"/></svg>Volver a la {% if hilera %}hilera{% else %}zona{% endif %}</a>
     </div>
   </header>
 
@@ -33,7 +33,7 @@
   </section>
   {% empty %}
   <section class="ct-card">
-    <div class="ct-vacio"><p class="ct-caption">No hay fotos de esta zona en el vuelo{% if fecha %} del {{ fecha|date:"j b Y" }}{% endif %}.</p></div>
+    <div class="ct-vacio"><p class="ct-caption">No hay fotos de esta {% if hilera %}hilera{% else %}zona{% endif %} en el vuelo{% if fecha %} del {{ fecha|date:"j b Y" }}{% endif %}.</p></div>
   </section>
   {% endfor %}
 </main>

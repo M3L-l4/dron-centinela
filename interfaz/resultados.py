@@ -16,6 +16,7 @@ from django.db.models import Count, Q
 
 from procesamiento.texto import decimal
 
+from . import lenguaje
 from .models import Hilera, Imagen, ResultadoHilera, Vuelo, Zona
 
 NIVEL = {ResultadoHilera.Nivel.VERDE: "ok", ResultadoHilera.Nivel.AMARILLO: "warn", ResultadoHilera.Nivel.ROJO: "danger"}
@@ -299,6 +300,31 @@ def _zonas(fecha, actuales, previos):
             entrada["foto"] = {"viewbox": f"0 0 {ANCHO_FOTO} {ALTO_FOTO}", "detecciones": []}
         zonas.append(entrada)
     return zonas
+
+
+def detalle_hilera(fecha, codigo_zona, numero):
+    """Lo que se vio en una hilera de la zona en la jornada de `fecha`, o None si no se fotografió."""
+    actual = next((r for r in resultados_de(fecha)
+                   if r.hilera.zona.nombre == codigo_zona and r.hilera.numero == numero), None)
+    if actual is None:
+        return None
+    anteriores = [f for f in fechas_jornadas() if f < fecha]
+    previos = {r.hilera_id: r for r in resultados_de(anteriores[0])} if anteriores else {}
+    n = nivel(actual)
+    return {
+        "numero": numero,
+        "nivel": n,
+        "foto": _foto(actual),
+        "frases": lenguaje.observaciones(actual),
+        "causa": lenguaje.causa(actual),
+        "que_hacer": lenguaje.QUE_HACER[n],
+        "tendencia": _tendencia(actual, previos),
+        "metricas": {"dano_foliar": actual.dano_foliar_pct, "ndvi": actual.ndvi, "ndre": actual.ndre,
+                     "imagenes": actual.n_disparos},
+        "motivo": _resumen(actual) if actual.nivel else motivo_sin_clasificar(actual),
+        "calibracion": actual.get_calibracion_display().lower(),
+        "advertencias": actual.motivo.get("advertencias", []),
+    }
 
 
 def _comparacion(actuales, previos, fechas):
