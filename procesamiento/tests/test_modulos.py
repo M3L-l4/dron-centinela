@@ -274,6 +274,50 @@ class DanoFoliarTests(unittest.TestCase):
         self.assertEqual(dano_foliar.medir(self.bgr, dosel, CFG["dano_foliar"]).porcentaje, 0.0)
 
 
+class SoloHojasTests(unittest.TestCase):
+    """Con la máscara de vegetación, el daño se mide solo en las hojas: ni tallos, ni frutos, ni suelo."""
+
+    def setUp(self):
+        import cv2
+
+        self.cfg = dict(CFG["dano_foliar"], ancho_referencia_px=400)
+        bgr = np.zeros((300, 400, 3), np.uint8)
+        bgr[:] = (60, 90, 120)                                         # suelo café entre las plantas
+        hoja = np.zeros((300, 400), np.uint8)
+        cv2.ellipse(hoja, (230, 150), (150, 110), 0, 0, 360, 1, -1)
+        bgr[hoja.astype(bool)] = (50, 130, 60)
+        cv2.line(bgr, (10, 20), (10, 280), (80, 175, 180), 6)          # tallo verde pálido (color de clorosis)
+        cv2.circle(bgr, (170, 110), 10, (90, 190, 200), -1)            # mancha amarilla pálida en la hoja
+        cv2.circle(bgr, (280, 190), 25, (30, 80, 140), -1)             # mancha café redonda (tizón)
+        cv2.circle(bgr, (300, 90), 25, (30, 200, 230), -1)             # tomate amarillo, intenso y redondo
+        self.bgr = bgr
+        verde = np.all(bgr == (50, 130, 60), axis=-1)
+        tallo = np.all(bgr == (80, 175, 180), axis=-1)
+        self.vegetacion = verde | tallo
+        self.dosel = np.ones((300, 400), bool)
+
+    def _centros(self, dano):
+        return {(r["x"] + r["w"] // 2, r["y"] + r["h"] // 2) for r in dano.regiones}
+
+    def test_cuenta_las_manchas_de_la_hoja_y_no_el_tallo_el_fruto_ni_el_suelo(self):
+        dano = dano_foliar.medir(self.bgr, self.dosel, self.cfg, vegetacion=self.vegetacion)
+        self.assertEqual(self._centros(dano), {(170, 110), (280, 190)})
+
+    def test_sin_vegetacion_se_mide_en_todo_el_dosel(self):
+        dano = dano_foliar.medir(self.bgr, self.dosel, self.cfg)
+        self.assertGreater(dano.porcentaje, 30)                       # el suelo café cuenta como necrosis
+
+    def test_las_medidas_se_escalan_con_el_ancho_de_la_foto(self):
+        import cv2
+
+        doble = lambda m: cv2.resize(m.astype(np.uint8), None, fx=2, fy=2, interpolation=cv2.INTER_NEAREST)
+        dano = dano_foliar.medir(doble(self.bgr), doble(self.dosel).astype(bool), self.cfg,
+                                 vegetacion=doble(self.vegetacion).astype(bool))
+        base = dano_foliar.medir(self.bgr, self.dosel, self.cfg, vegetacion=self.vegetacion)
+        self.assertAlmostEqual(dano.porcentaje, base.porcentaje, delta=0.5)
+        self.assertEqual(len(dano.regiones), 2)
+
+
 def _hilera(clave, ndre=0.33, gndvi=0.72, ndvi=0.85, dano=0.0, valida=True):
     return {"clave": clave, "ndre": ndre, "gndvi": gndvi, "ndvi": ndvi, "dano": dano, "valida": valida}
 

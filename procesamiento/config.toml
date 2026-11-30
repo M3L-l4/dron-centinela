@@ -72,10 +72,24 @@ k = 4                      # grupos de K-means
 area_minima_px = 30        # HEURÍSTICA: manchas más chicas no se reportan como región
 max_regiones = 3
 etiqueta = "Anomalía detectada"
+# Solo hojas (PROVISIONAL, en píxeles del marco multiespectral de 2592 de ancho, vuelo a ~3,4 m de altura;
+# revisado a la vista con el vuelo real del 23-11-2026, donde tallos y frutos se contaban como daño;
+# en fotos de otro ancho las medidas se escalan en proporción):
+ancho_referencia_px = 2592
+apertura_hoja_px = 21      # lo más delgado que esto (tallos, pecíolos) no es hoja
+hueco_hoja_max_px = 4000   # manchas encerradas por la hoja de hasta esta área son parte de la hoja
+margen_hoja_px = 3         # borde de hoja que se incluye (más ancho ya toma suelo entre las hojas)
+apertura_dano_px = 5       # manchas o trazos más delgados que esto no se cuentan
+fruto_area_min_px = 1500   # mancha amarilla de al menos esta área ...
+fruto_redondez_min = 0.85  # ... y esta redondez (1 = círculo) es un fruto, no una hoja
+fruto_solidez_min = 0.90   # ... o así de lisa y convexa (fruto cortado por el borde de la foto)
+fruto_saturacion_min = 155 # mancha amarilla con saturación mediana (0-255) de al menos esto: fruto (tomate
+                           # amarillo); en el vuelo real los frutos dieron 166-194 y los tallos ~112.
+                           # Las manchas cafés (necrosis) se cuentan siempre, aunque sean redondas.
 
 [dano_foliar.clorosis]     # PROVISIONAL, escala HSV de OpenCV (H 0-179)
 h_min = 20
-h_max = 34
+h_max = 32                 # era 34: en el vuelo real los tallos verde pálido caen en H 33-34
 s_min = 60
 v_min = 80
 v_max = 255

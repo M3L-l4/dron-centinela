@@ -130,7 +130,8 @@ def analizar_disparo(archivos, config):
     resultado["indices"] = indices.resumen(mapas, veg & region)
     if bgr is not None:
         dosel = mascara.dosel(veg, cfg_m) & region
-        dano = dano_foliar.medir(bgr, dosel, config["dano_foliar"], validos)
+        dano = dano_foliar.medir(bgr, dosel, config["dano_foliar"], validos,
+                                 vegetacion=veg if resultado["mascara"] == "exg_exr" else None)
         regiones = [alineacion.transformar_recuadro(r, matriz_rgb, rgb.shape) | {"etiqueta": dano.etiqueta}
                     for r in dano.regiones]
         resultado["dano"] = {"porcentaje": dano.porcentaje, "regiones": regiones,
