@@ -1,0 +1,37 @@
+{% load centinela %}{% comment %}Reporte operativo de vuelo. Misma plantilla en pantalla y en PDF.{% endcomment %}
+<article class="ct-reporte">
+  {% include "interfaz/reportes/_encabezado.html" %}
+
+  <section class="ct-reporte-resumen" aria-label="Resumen del vuelo">
+    <div class="ct-reporte-dato ct-reporte-dato--principal"><span>Hileras en el reporte</span><b>{{ reporte.incluidas }} <small>de {{ reporte.total }} del vuelo</small></b></div>
+    <div class="ct-reporte-dato ct-reporte-dato--danger"><span>Acción inmediata</span><b>{{ reporte.conteo.danger }}</b></div>
+    <div class="ct-reporte-dato ct-reporte-dato--warn"><span>Observación</span><b>{{ reporte.conteo.warn }}</b></div>
+    <div class="ct-reporte-dato ct-reporte-dato--ok"><span>Normal</span><b>{{ reporte.conteo.ok }}</b></div>
+    <div class="ct-reporte-dato"><span>No se pudieron analizar</span><b>{{ reporte.conteo.sin }}</b></div>
+  </section>
+
+  <section class="ct-reporte-seccion">
+    <h3 class="ct-reporte-h3">Hileras a revisar en terreno <span class="ct-pill">{{ reporte.incluidas }}</span></h3>
+    <div class="ct-reporte-tabla">
+    <table class="ct-table ct-tabla-reporte ct-tabla-apilable">
+      <thead><tr><th class="ct-col-ubicacion">Zona / hilera</th><th class="ct-col-foto">Foto</th><th class="ct-col-nivel">Nivel</th><th class="ct-col-motivo">Qué se vio y qué hacer</th><th class="ct-col-casilla">Revisado en terreno</th></tr></thead>
+      <tbody>
+        {% for f in reporte.filas %}
+        <tr>
+          <td class="ct-col-ubicacion"><b>Zona {{ f.zona }}</b><span>Hilera {{ f.hilera }}</span></td>
+          <td class="ct-col-foto">{% if f.foto.url %}{% include "interfaz/parciales/foto.html" with foto=f.foto clase="ct-reporte-foto" etiquetas=False leyenda=False %}{% else %}<span class="ct-reporte-sinfoto">Sin foto</span>{% endif %}</td>
+          <td class="ct-col-nivel">{% include "interfaz/parciales/badge.html" with nivel=f.nivel %}</td>
+          <td class="ct-col-motivo">{% include "interfaz/reportes/_explicacion.html" with e=f.explicacion nivel=f.nivel ndvi=f.ndvi ndre=f.ndre mostrar_que_hacer=True %}</td>
+          <td class="ct-col-casilla" data-etiqueta="Revisado en terreno"><span class="ct-casilla" role="img" aria-label="Casilla para marcar a mano"></span></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="ct-reporte-vacio">No hay hileras con estos filtros.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <p class="ct-reporte-nota">Marque la casilla a mano al revisar cada hilera en terreno.</p>
+  {% include "interfaz/reportes/_como_leer.html" %}
+</article>

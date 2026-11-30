@@ -262,6 +262,8 @@ class DanoMalla(models.Model):
     estado = models.CharField(max_length=10, choices=Estado.choices, default=Estado.PENDIENTE)
     nota = models.TextField(blank=True)
     marcado_en = models.DateTimeField(auto_now_add=True)
+    # Cuándo se marcó como reparada en el reporte operativo de malla (nulo = sin reparar).
+    reparado_en = models.DateTimeField("Reparado el", null=True, blank=True)
 
     class Meta:
         ordering = ["-marcado_en"]

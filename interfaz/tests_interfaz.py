@@ -196,7 +196,7 @@ class DatosDemoTests(TestCase):
         self.assertEqual((inicio.context["imagenes"], inicio.context["zonas_evaluadas"]), (0, 0))
         self.assertContains(inicio, "Sin vuelos procesados")
         self.assertEqual(self.client.get(reverse("interfaz:cargas")).context["filas"], [])
-        self.assertEqual(self.client.get(reverse("interfaz:reportes")).context["detalle"], [])
+        self.assertEqual(self.client.get(reverse("interfaz:reportes")).context["grafico"]["etiquetas"], [])
         zonas = self.client.get(reverse("interfaz:zonas"))
         self.assertEqual(zonas.context["zona"]["metricas"]["estres"], "Sin datos")
 

@@ -1,0 +1,14 @@
+<div class="ct-filtros-campos">
+  <div class="ct-field ct-filtro-vuelo">
+    <label class="ct-label" for="{{ form.alcance.id_for_label }}">{{ form.alcance.label }}</label>
+    {{ form.alcance }}
+  </div>
+  <fieldset class="ct-field">
+    <legend class="ct-label">{{ form.gravedad.label }}</legend>
+    <div class="ct-checks" data-grupo-todos>{% for c in form.gravedad %}<label class="ct-check" for="{{ c.id_for_label }}">{{ c.tag }}<span>{{ c.choice_label }}</span></label>{% endfor %}</div>
+  </fieldset>
+  <fieldset class="ct-field">
+    <legend class="ct-label">{{ form.estado.label }}</legend>
+    <div class="ct-checks">{% for c in form.estado %}<label class="ct-check" for="{{ c.id_for_label }}">{{ c.tag }}<span>{{ c.choice_label }}</span></label>{% endfor %}</div>
+  </fieldset>
+</div>

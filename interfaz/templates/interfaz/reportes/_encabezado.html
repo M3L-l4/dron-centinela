@@ -1,0 +1,12 @@
+<header class="ct-reporte-encabezado">
+  <div class="ct-reporte-marca"><svg class="ct-mark" viewBox="0 0 40 40" aria-hidden="true"><rect class="mark-bg" width="40" height="40" rx="9"/><path d="M20 6.500C28.500 11 31.500 18.500 20 33.500 8.500 18.500 11.500 11 20 6.500Z" transform="rotate(45 20 20)" class="mark-fg"/><circle cx="20" cy="20" r="5.200" class="mark-bg"/><circle cx="20" cy="20" r="2" class="mark-fg"/></svg><span>Centinela</span></div>
+  <div class="ct-reporte-titulos">
+    <p class="ct-reporte-tipo">{{ tipo.titulo }}</p>
+    <h2 class="ct-reporte-titulo">{{ reporte.subtitulo }}</h2>
+    <p class="ct-reporte-lugar">Casa sombra · {{ casa_sombra }}</p>
+  </div>
+  <dl class="ct-reporte-meta">
+    <div><dt>Filtros</dt><dd>{{ reporte.filtro_texto }}</dd></div>
+    <div><dt>Generado</dt><dd>{{ generado|date:"d/m/Y H:i" }}</dd></div>
+  </dl>
+</header>

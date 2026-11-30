@@ -5,59 +5,94 @@
 <main class="ct-main">
   <header class="ct-topbar">
     <div class="ct-topbar-text">
-      <p class="ct-eyebrow"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7.5L19 8v12.5H7z"/><path d="M14.5 3.5V8H19"/><path d="M10 12.5h6M10 16h6"/><path d="M4.5 7v13.5"/></svg>Auditoría fitosanitaria {% include "interfaz/parciales/etiqueta_demo.html" %}</p>
+      <p class="ct-eyebrow"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7.5L19 8v12.5H7z"/><path d="M14.5 3.5V8H19"/><path d="M10 12.5h6M10 16h6"/><path d="M4.5 7v13.5"/></svg>Auditoría fitosanitaria</p>
       <h1 class="ct-page-title">Reportes</h1>
-      <p class="ct-page-sub">Historial de vuelos y alertas por hilera</p>
-    </div>
-    <div class="ct-topbar-actions">
-    <button type="button" class="btn btn-primary ct-btn"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 10.5 12 15l4.5-4.5"/><path d="M4.5 19.5h15"/></svg>Descargar PDF</button>
+      <p class="ct-page-sub">Elija un reporte para ver el detalle o descargarlo en PDF. Abajo, cómo están el cultivo y la malla según los últimos vuelos.</p>
     </div>
   </header>
 
-  <section class="ct-card">
-    <div class="ct-card-head">
-      <div>
-        <h2 class="ct-card-title"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16"/><path d="M7 20v-6"/><path d="M12 20V6"/><path d="M17 20v-9"/></svg>Historial de Anomalías</h2>
-        <p class="ct-card-sub">Hileras con anomalías en cada vuelo{% if desde %} · {{ desde|date:"j b" }} a {{ hasta|date:"j b Y" }}{% endif %}</p>
-      </div>
-      {% if grafico.etiquetas %}<span class="ct-pill">{{ grafico.etiquetas|length }} vuelo{{ grafico.etiquetas|length|pluralize }} registrado{{ grafico.etiquetas|length|pluralize }}</span>{% endif %}
-    </div>
-    {% if grafico.etiquetas %}
-    <div class="ct-chart">
-      <canvas id="grafico-historial" role="img" aria-label="Hileras con anomalías en cada vuelo, del {{ desde|date:'j \d\e F' }} al {{ hasta|date:'j \d\e F \d\e Y' }}">Gráfico de barras apiladas: hileras en observación y en acción inmediata en cada vuelo.</canvas>
-    </div>
-    {{ grafico|json_script:"datos-historial" }}
-    {% else %}
-    <div class="ct-vacio"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16"/><path d="M7 20v-6"/><path d="M12 20V6"/><path d="M17 20v-9"/></svg><p class="ct-caption" id="historial-vacio">Todavía no hay jornadas con hileras clasificadas.</p></div>
-    {% endif %}
+  <section class="ct-reportes-detalle" aria-labelledby="reportes-detallados">
+    <h2 class="ct-oculto" id="reportes-detallados">Reportes detallados</h2>
+    {% include "interfaz/reportes/_pestanas.html" %}
   </section>
 
-  <section class="ct-card">
-    <div class="ct-card-head">
+  {% with c=resumen.cultivo %}
+  <section class="ct-seccion" aria-labelledby="resumen-cultivo">
+    <div class="ct-seccion-head">
       <div>
-        <h2 class="ct-card-title"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M9 9.5v10"/></svg>Detalle por hilera</h2>
-        <p class="ct-card-sub">Registro de anomalías por vuelo, zona e hilera</p>
+        <h2 class="ct-seccion-titulo" id="resumen-cultivo"><span class="ct-kpi-icon">{% include "interfaz/reportes/_icono_reporte.html" with slug="seguimiento" %}</span>Cultivo</h2>
+        {% if c %}<p class="ct-seccion-sub">Último vuelo interior: {{ c.fecha|date:"j \d\e F Y" }} · {{ c.total }} hilera{{ c.total|pluralize }} analizada{{ c.total|pluralize }}</p>{% endif %}
       </div>
-      <div class="ct-input ct-input--compacto" role="button" aria-label="Rango de fechas"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17"/><path d="M8 3v4"/><path d="M16 3v4"/></svg><span>{% if detalle_desde %}{{ detalle_desde|date:"d/m/Y" }} a {{ detalle_hasta|date:"d/m/Y" }}{% else %}Sin registros{% endif %}</span><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></div>
+      {% if c %}<a class="ct-link-arrow" href="{% url 'interfaz:reporte' 'operativo-vuelo' %}">Ver qué revisar hoy<svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>{% endif %}
     </div>
-    <div class="ct-table-wrap">
-    <table class="ct-table">
-      <thead><tr><th>Fecha</th><th>Zona/Hilera</th><th class="num">N° Disparos</th><th class="num">Anomalías</th><th>Estado</th></tr></thead>
-      <tbody>
-        {% for d in detalle %}
-        <tr>
-          <td class="ct-num">{{ d.fecha|date:"d/m/Y" }}</td>
-          <td><span class="ct-table-zona"><i class="ct-dot ct-dot--{{ d.nivel }}" aria-hidden="true"></i>{{ d.zona }} / Hilera {{ d.hilera }}</span></td>
-          <td class="num">{{ d.imagenes }}</td>
-          <td class="num">{{ d.anomalias }}</td>
-          <td>{% include "interfaz/parciales/badge.html" with nivel=d.nivel %}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+    {% if c %}
+    <div class="ct-seccion-cuerpo ct-seccion-cuerpo--3">
+      <section class="ct-card">
+        <div class="ct-card-head"><div><h3 class="ct-card-title">Estado de las hileras</h3><p class="ct-card-sub">Vuelo del {{ c.fecha|date:"j b" }}</p></div>
+          {% if c.diferencia is not None %}<span class="ct-delta ct-delta--{% if c.diferencia > 0 %}sube{% elif c.diferencia < 0 %}baja{% else %}igual{% endif %}" title="Hileras con problemas respecto del vuelo del {{ c.anterior|date:'j b' }}">{% if c.diferencia > 0 %}▲ {{ c.diferencia_abs }} más{% elif c.diferencia < 0 %}▼ {{ c.diferencia_abs }} menos{% else %}= igual{% endif %} que el {{ c.anterior|date:"j b" }}</span>{% endif %}
+        </div>
+        {% include "interfaz/reportes/_dona.html" with d=c.dona unidad="hileras" %}
+      </section>
+      {% include "interfaz/reportes/_grafico_historial.html" %}
+      <section class="ct-card">
+        <div class="ct-card-head"><div><h3 class="ct-card-title">Lo más urgente</h3><p class="ct-card-sub">{{ c.problemas }} hilera{{ c.problemas|pluralize }} con problemas</p></div></div>
+        {% if c.urgentes %}
+        <ul class="ct-resumen-lista">
+          {% for u in c.urgentes %}<li>{% include "interfaz/parciales/badge.html" with nivel=u.nivel %}<div><b>Zona {{ u.zona }} · Hilera {{ u.hilera }}</b><span>{{ u.frase }}</span></div></li>{% endfor %}
+        </ul>
+        {% if c.mas_urgentes %}<p class="ct-caption">y {{ c.mas_urgentes }} más en el reporte.</p>{% endif %}
+        <div class="ct-resumen-causa">
+          <span class="ct-resumen-causa-titulo">Causa probable</span>
+          <div class="ct-barra-apilada">{% for p in c.tipos %}<span class="ct-seg ct-seg--{{ p.clave }}" style="width:{{ p.ancho }}%" title="{{ p.texto }}: {{ p.n }}"></span>{% endfor %}</div>
+          <p class="ct-barras-leyenda">{% for p in c.tipos %}<span class="ct-leyenda ct-leyenda--{{ p.clave }}">{{ p.texto }} · <b>{{ p.n }}</b></span>{% endfor %}</p>
+        </div>
+        {% else %}
+        <div class="ct-vacio ct-vacio--ok"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m8 12.2 2.8 2.8 5.2-5.6"/></svg><p class="ct-caption">Todas las hileras analizadas se ven normales.</p></div>
+        {% endif %}
+      </section>
     </div>
-    <p class="ct-card-foot">Mostrando {{ detalle|length }} de {{ detalle_total }} registros.</p>
+    {% else %}
+    {% include "interfaz/reportes/_resumen_vacio.html" with titulo="Todavía no hay vuelos interiores procesados" texto="Cuando se suba y procese un vuelo interior, aquí verá el estado de las hileras, cómo han cambiado y cuáles revisar primero." %}
+    {% if grafico.etiquetas %}{% include "interfaz/reportes/_grafico_historial.html" %}{% endif %}
+    {% endif %}
   </section>
+  {% endwith %}
+
+  {% with m=resumen.malla %}
+  <section class="ct-seccion" aria-labelledby="resumen-malla">
+    <div class="ct-seccion-head">
+      <div>
+        <h2 class="ct-seccion-titulo" id="resumen-malla"><span class="ct-kpi-icon">{% include "interfaz/reportes/_icono_reporte.html" with slug="auditoria-malla" %}</span>Malla antiáfido</h2>
+        {% if m %}<p class="ct-seccion-sub">Último vuelo exterior: {{ m.fecha|date:"j \d\e F Y" }} · {{ m.auditoria.revisados }} de {{ m.auditoria.total }} sectores revisados</p>{% endif %}
+      </div>
+    </div>
+    {% if m %}
+    <div class="ct-seccion-cuerpo ct-seccion-cuerpo--1-2">
+      <section class="ct-card">
+        <div class="ct-card-head"><div><h3 class="ct-card-title">Estado de los sectores</h3><p class="ct-card-sub">Vuelo del {{ m.fecha|date:"j b" }}</p></div></div>
+        {% include "interfaz/reportes/_dona.html" with d=m.dona unidad="sectores" %}
+      </section>
+    <section class="ct-card">
+      <div class="ct-card-head">
+        <div><h3 class="ct-card-title">Roturas por reparar</h3><p class="ct-card-sub">De todos los vuelos exteriores, por sector y gravedad</p></div>
+        <span class="ct-resumen-total"><b>{{ m.por_reparar }}</b> rotura{{ m.por_reparar|pluralize }}</span>
+      </div>
+      {% if m.sectores %}
+      <div class="ct-barra-apilada ct-barra-apilada--grande">{% for p in m.gravedad %}<span class="ct-seg ct-seg--{{ p.clave }}" style="width:{{ p.ancho }}%" title="{{ p.texto }}: {{ p.n }}">{{ p.n }}</span>{% endfor %}</div>
+      <p class="ct-barras-leyenda"><span class="ct-leyenda ct-leyenda--danger">Grave · <b>{{ m.conteo_reparar.Grave }}</b></span><span class="ct-leyenda ct-leyenda--warn">Moderada · <b>{{ m.conteo_reparar.Moderada }}</b></span><span class="ct-leyenda ct-leyenda--leve">Leve · <b>{{ m.conteo_reparar.Leve }}</b></span></p>
+      <ul class="ct-sectores-barras">
+        {% for x in m.sectores %}<li><span class="ct-sectores-barras-nombre"><b>{{ x.codigo }}</b><small>{{ x.descripcion }}</small></span><span class="ct-sectores-barras-pista"><span class="ct-barra-apilada" style="width:{{ x.ancho }}%">{% for p in x.partes %}<span class="ct-seg ct-seg--{{ p.clave }}" style="width:{{ p.ancho }}%" title="{{ p.texto }}: {{ p.n }}"></span>{% endfor %}</span></span><b class="ct-sectores-barras-n">{{ x.total }}</b></li>{% endfor %}
+      </ul>
+      {% else %}
+      <div class="ct-vacio ct-vacio--ok"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m8 12.2 2.8 2.8 5.2-5.6"/></svg><p class="ct-caption">No hay roturas pendientes de reparar.</p></div>
+      {% endif %}
+    </section>
+    </div>
+    {% else %}
+    {% include "interfaz/reportes/_resumen_vacio.html" with titulo="Todavía no hay vuelos exteriores procesados" texto="Cuando se suba y procese un vuelo exterior, aquí verá el estado de cada sector de la malla y las roturas por reparar." %}
+    {% endif %}
+  </section>
+  {% endwith %}
 </main>
 {% endblock %}
 {% block scripts %}<script src="{% static 'interfaz/vendor/chartjs/chart.umd.min.js' %}"></script>

@@ -1,0 +1,18 @@
+{% comment %}Botones de los reportes, en dos grupos (cultivo y malla). activo: el slug abierto. con_resumen: agrega el
+botón para volver al resumen (en las páginas de cada reporte).{% endcomment %}
+<nav class="ct-botones{% if con_resumen %} ct-botones--con-resumen{% endif %}" aria-label="Reportes detallados">
+  {% if con_resumen %}
+  <div class="ct-botones-grupo ct-botones-grupo--resumen">
+    <span class="ct-botones-titulo">Inicio</span>
+    <div class="ct-botones-fila"><a class="ct-boton" href="{% url 'interfaz:reportes' %}">{% include "interfaz/reportes/_icono_reporte.html" with slug="resumen" %}<b>Resumen</b></a></div>
+  </div>
+  {% endif %}
+  {% for g in grupos %}
+  <div class="ct-botones-grupo ct-botones-grupo--{{ g.clave }}">
+    <span class="ct-botones-titulo">{{ g.nombre }}</span>
+    <div class="ct-botones-fila">
+      {% for o in g.opciones %}<a class="ct-boton" href="{{ o.url }}" title="{{ o.descripcion }}"{% if activo == o.slug %} aria-current="page"{% endif %}>{% include "interfaz/reportes/_icono_reporte.html" with slug=o.slug %}<b>{{ o.corto }}</b></a>{% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+</nav>

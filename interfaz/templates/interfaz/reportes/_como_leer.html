@@ -1,0 +1,12 @@
+{% comment %}Explicación en palabras simples de los reportes del cultivo. seguimiento=True agrega cómo se decide si
+una hilera mejoró.{% endcomment %}
+<aside class="ct-como-leer" aria-label="Cómo leer este reporte">
+  <h3 class="ct-reporte-h3">¿Cómo leer este reporte?</h3>
+  <dl>
+    <div><dt>Acción inmediata · Observación · Normal</dt><dd>Qué tan distinta se ve la hilera del resto de la casa sombra ese mismo día. «Acción inmediata» es lo más urgente.</dd></div>
+    <div><dt>Vigor de la planta <small>(NDVI)</small></dt><dd>Cuánta hoja sana tiene la planta. Lo mide la cámara del dron con luz que el ojo no ve.</dd></div>
+    <div><dt>Verdor de las hojas <small>(NDRE)</small></dt><dd>Qué tan verdes están las hojas por dentro. Suele bajar antes de que el problema se note a simple vista.</dd></div>
+    {% if seguimiento %}<div><dt>Lo normal ese día</dt><dd>El valor típico de todas las hileras en ese vuelo. Compararse con él evita confundir un día nublado con una planta enferma. Se dice que una hilera mejoró o empeoró cuando cambió al menos {{ reporte.umbral }} respecto de lo normal.</dd></div>{% endif %}
+  </dl>
+  <p>Las causas son posibles, no diagnósticos: confírmelas siempre en terreno.</p>
+</aside>

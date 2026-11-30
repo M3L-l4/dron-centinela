@@ -28,3 +28,6 @@ accion = 15.0                    # HEURÍSTICA
 [plausibilidad]
 ndvi_min = 0.2                   # HEURÍSTICA: NDVI mediano de la jornada fuera de rango
 ndvi_max = 0.95                  # HEURÍSTICA  -> "revisar calibración o máscara"
+
+[seguimiento]
+cambio_minimo = 0.03             # HEURÍSTICA: cambio del índice respecto de la mediana de la jornada para decir "mejoró" o "empeoró"

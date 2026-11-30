@@ -1,0 +1,45 @@
+{% extends "interfaz/base.html" %}
+{% load static %}
+{% block titulo %}{{ tipo.titulo }}{% endblock %}
+{% block contenido %}
+<main class="ct-main">
+  <header class="ct-topbar">
+    <div class="ct-topbar-text">
+      <p class="ct-eyebrow"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7.5L19 8v12.5H7z"/><path d="M14.5 3.5V8H19"/><path d="M10 12.5h6M10 16h6"/><path d="M4.5 7v13.5"/></svg>Auditoría fitosanitaria</p>
+      <h1 class="ct-page-title">Reportes</h1>
+      <p class="ct-page-sub">Elija qué incluir, revise el reporte y descárguelo en PDF si lo necesita.</p>
+    </div>
+    {% if reporte %}
+    <div class="ct-topbar-actions">
+      <a class="btn btn-primary ct-btn" id="descargar-pdf" href="{% url 'interfaz:reporte_pdf' tipo.slug %}{% if consulta %}?{{ consulta }}{% endif %}"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 10.5 12 15l4.5-4.5"/><path d="M4.5 19.5h15"/></svg>Descargar PDF</a>
+    </div>
+    {% endif %}
+  </header>
+
+  {% for m in messages %}
+  <div class="alert alert-{% if m.level_tag == 'error' %}danger{% else %}{{ m.level_tag|default:'success' }}{% endif %}" role="alert">{% if m.level_tag == "error" %}{% include "interfaz/parciales/badge.html" with nivel="danger" texto="Atención" %}{% else %}{% include "interfaz/parciales/badge.html" with nivel="ok" texto="Listo" %}{% endif %}<span>{{ m }}</span></div>
+  {% endfor %}
+
+  {% include "interfaz/reportes/_pestanas.html" with activo=tipo.slug con_resumen=True %}
+
+  {% if hay_datos %}
+  <form class="ct-card ct-filtros" method="get" id="filtros-reporte" novalidate>
+    <h2 class="ct-filtros-titulo">{{ tipo.corto }} <span>· {{ tipo.descripcion|lower }}</span></h2>
+    {% include tipo.filtros %}
+    <div class="ct-filtros-acciones">
+      <a class="btn btn-outline-primary ct-btn" href="{% url 'interfaz:reporte' tipo.slug %}">Restablecer</a>
+      <button type="submit" class="btn btn-primary ct-btn">Ver reporte</button>
+    </div>
+    {% if form.errors %}<div class="alert alert-danger" role="alert">Revisa los filtros: {% for campo, errores in form.errors.items %}{{ errores|join:" " }} {% endfor %}</div>{% endif %}
+  </form>
+  {% endif %}
+
+  {% if reporte %}
+  {% include tipo.plantilla %}
+  {% elif not hay_datos %}
+  <section class="ct-card"><div class="ct-vacio"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7.5L19 8v12.5H7z"/><path d="M14.5 3.5V8H19"/></svg><p class="ct-list-title">Todavía no hay vuelos procesados para este reporte</p><p class="ct-caption">Los reportes usan solo datos reales: sube un vuelo en Carga de imágenes y espera a que se procese.</p></div></section>
+  {% endif %}
+</main>
+{% endblock %}
+{% block scripts %}<script src="{% static 'interfaz/js/selector.js' %}"></script>
+<script src="{% static 'interfaz/js/reportes_filtros.js' %}"></script>{% endblock %}

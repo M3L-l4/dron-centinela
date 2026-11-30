@@ -6,19 +6,23 @@ from django.conf import settings
 from django.contrib import messages
 from django.core.files.storage import default_storage
 from django.db import transaction
-from django.http import JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateformat import format as formato_fecha
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from . import datos_demo as demo
 from . import resultados
+from . import reportes as rep
 from . import revision_malla as rm
 from .forms import CargaForm, DanoManualForm
 from .models import Carga, DanoMalla, Imagen, SectorMalla, Vuelo, Zona
 from .servicios.automatico import hay_trabajo, programar_procesamiento
+from .servicios.pdf import PdfNoDisponible, css_incrustado, html_a_pdf
 from .servicios.registro import registrar_vuelo
 
 # Las pantallas leen los ResultadoHilera de una jornada procesada (resultados.py): la última, o la
@@ -411,19 +415,68 @@ def _grafico_historial(historial):
 
 
 def reportes(request):
+    """Entrada a la pestaña Reportes: los botones de los reportes detallados y un resumen del estado del cultivo
+    (con el gráfico del historial en Chart.js) y de la malla."""
     datos = _datos()
-    detalle, historial = datos["detalle"], datos["historial"]
+    historial = datos["historial"]
     return render(request, "interfaz/reportes.html", {
         "seccion": "reportes",
         "datos_demo": datos["demo"],
         "grafico": _grafico_historial(historial),
         "desde": historial[0]["fecha"] if historial else None,
         "hasta": historial[-1]["fecha"] if historial else None,
-        "detalle": detalle,
-        "detalle_desde": min((d["fecha"] for d in detalle), default=None),
-        "detalle_hasta": max((d["fecha"] for d in detalle), default=None),
-        "detalle_total": datos["detalle_total"],
+        "resumen": rep.resumen(),
+        "grupos": rep.grupos(),
     })
+
+
+def _tipo_reporte(slug):
+    try:
+        return rep.REPORTES[slug]
+    except KeyError:
+        raise Http404("No existe ese tipo de reporte.")
+
+
+def reporte(request, slug):
+    """Un reporte en pantalla, con sus filtros (por GET)."""
+    tipo = _tipo_reporte(slug)
+    return render(request, "interfaz/reportes/pantalla.html", {"seccion": "reportes", **rep.contexto(tipo, request.GET)})
+
+
+def reporte_pdf(request, slug):
+    """El mismo reporte, con los mismos filtros, como PDF descargable."""
+    tipo = _tipo_reporte(slug)
+    ctx = rep.contexto(tipo, request.GET)
+    pantalla = reverse("interfaz:reporte", args=[slug]) + (f"?{ctx['consulta']}" if ctx["consulta"] else "")
+    if ctx["reporte"] is None:
+        messages.error(request, "No hay datos para generar el PDF con esos filtros.")
+        return redirect(pantalla)
+    html = render_to_string("interfaz/reportes/pdf.html", {**ctx, "css": css_incrustado(), "en_pdf": True},
+                            request=request)
+    try:
+        pdf = html_a_pdf(html, titulo=tipo.titulo)
+    except PdfNoDisponible as e:
+        messages.error(request, f"No se pudo generar el PDF. {e}")
+        return redirect(pantalla)
+    respuesta = HttpResponse(pdf, content_type="application/pdf")
+    respuesta["Content-Disposition"] = f'attachment; filename="{rep.nombre_pdf(tipo, ctx)}"'
+    return respuesta
+
+
+@require_POST
+def reporte_reparado(request, pk):
+    """Marca o desmarca una rotura como reparada desde el reporte operativo de malla y vuelve al reporte."""
+    dano = get_object_or_404(DanoMalla.objects.select_related("imagen__sector"), pk=pk)
+    reparar = request.POST.get("reparado") == "1"
+    dano.reparado_en = timezone.now() if reparar else None
+    dano.save(update_fields=["reparado_en"])
+    sector = dano.imagen.sector.codigo if dano.imagen.sector_id else "sin sector"
+    messages.success(request, f"Rotura {dano.get_severidad_display().lower()} del sector {sector} "
+                              + ("marcada como reparada." if reparar else "vuelve a estar por reparar."))
+    volver = request.POST.get("volver", "")
+    if not url_has_allowed_host_and_scheme(volver, allowed_hosts={request.get_host()}):
+        volver = reverse("interfaz:reporte", args=["operativo-malla"])
+    return redirect(volver)
 
 
 # Malla antiáfido

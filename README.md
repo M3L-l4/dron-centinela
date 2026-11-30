@@ -6,7 +6,7 @@ Sistema de monitoreo aéreo preventivo del cultivo de tomate en casa sombra (Pam
 
 ## Tecnologías
 
-Python, Django, PostgreSQL, Bootstrap y Chart.js.
+Python, Django, PostgreSQL, Bootstrap, Chart.js y Playwright (PDF de los reportes).
 
 ## Instalación (Windows)
 
@@ -18,6 +18,7 @@ Python, Django, PostgreSQL, Bootstrap y Chart.js.
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
+python -m playwright install chromium
 python manage.py migrate
 python manage.py cargar_demo
 python manage.py runserver
@@ -28,6 +29,9 @@ python manage.py runserver
    ejecutarlo después de `migrate`; se puede repetir sin duplicar datos.
 
 4. Abrir http://127.0.0.1:8000 en el navegador.
+
+`playwright install chromium` descarga, una sola vez, el navegador con que se generan los PDF de
+Reportes (unos 150 MB). Sin él la aplicación funciona igual, pero el botón "Descargar PDF" avisa que falta.
 
 Si PowerShell bloquea la activación del entorno virtual, ejecutar una vez
 `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` y repetir el paso.

@@ -1,7 +1,7 @@
 {% comment %}Un sector en el esquema de la malla. forma: "franja" (laterales norte y sur), "lateral" (oeste y este) o
-"techo". Cada sector es un enlace que lo abre en el detalle de abajo.{% endcomment %}
+"techo". Cada sector es un enlace que lo abre en el detalle de abajo (o en la pestaña Malla si se pasa url_base).{% endcomment %}
 {% if s %}{% with e=s.estado elegido=sector.codigo %}
-<a class="ct-sector ct-sector--{{ e.clase }} ct-sector--{{ forma }}" href="?fecha={{ fecha|date:'Y-m-d' }}&amp;sector={{ s.codigo }}" data-sector="{{ s.codigo }}" data-conservar-scroll aria-label="{{ s.descripcion }} ({{ s.codigo }}) · {{ e.texto }}{% if s.pendientes %} · {{ s.pendientes }} detección{{ s.pendientes|pluralize:'es' }} por confirmar{% endif %}"{% if elegido == s.codigo %} aria-current="true"{% endif %}>
+<a class="ct-sector ct-sector--{{ e.clase }} ct-sector--{{ forma }}" href="{{ url_base }}?fecha={{ fecha|date:'Y-m-d' }}&amp;sector={{ s.codigo }}" data-sector="{{ s.codigo }}" data-conservar-scroll aria-label="{{ s.descripcion }} ({{ s.codigo }}) · {{ e.texto }}{% if s.pendientes %} · {{ s.pendientes }} detección{{ s.pendientes|pluralize:'es' }} por confirmar{% endif %}"{% if elegido == s.codigo %} aria-current="true"{% endif %}>
   {% if elegido == s.codigo %}<span class="ct-sector-tab" aria-hidden="true">Inspeccionando</span>{% endif %}
   <span class="ct-sector-top">
     <span class="ct-sector-tipo">{% if forma == "techo" %}Paño{% else %}Muro{% endif %}</span>

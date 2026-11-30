@@ -1,0 +1,15 @@
+{% comment %}Gráfico de barras del historial (Chart.js; lo dibuja reportes.js).{% endcomment %}
+<section class="ct-card">
+  <div class="ct-card-head">
+    <div><h3 class="ct-card-title">Hileras con problemas en cada vuelo {% include "interfaz/parciales/etiqueta_demo.html" %}</h3><p class="ct-card-sub">{% if desde %}{{ desde|date:"j b" }} a {{ hasta|date:"j b Y" }}{% else %}Sin vuelos clasificados{% endif %}</p></div>
+    {% if grafico.etiquetas %}<span class="ct-pill">{{ grafico.etiquetas|length }} vuelo{{ grafico.etiquetas|length|pluralize }}</span>{% endif %}
+  </div>
+  {% if grafico.etiquetas %}
+  <div class="ct-chart ct-chart--resumen">
+    <canvas id="grafico-historial" role="img" aria-label="Hileras con problemas en cada vuelo, del {{ desde|date:'j \d\e F' }} al {{ hasta|date:'j \d\e F \d\e Y' }}">Gráfico de barras apiladas: hileras en observación y en acción inmediata en cada vuelo.</canvas>
+  </div>
+  {{ grafico|json_script:"datos-historial" }}
+  {% else %}
+  <div class="ct-vacio"><p class="ct-caption" id="historial-vacio">Todavía no hay jornadas con hileras clasificadas.</p></div>
+  {% endif %}
+</section>

@@ -1,0 +1,59 @@
+{% comment %}Seguimiento post-intervención. Misma plantilla en pantalla y en PDF; los gráficos son SVG, sin JavaScript.{% endcomment %}
+<article class="ct-reporte">
+  {% include "interfaz/reportes/_encabezado.html" %}
+
+  <section class="ct-reporte-resumen" aria-label="Resumen del seguimiento">
+    <div class="ct-reporte-dato ct-reporte-dato--principal"><span>Vuelos comparados</span><b>{{ reporte.vuelos }}</b></div>
+    <div class="ct-reporte-dato"><span>Hileras en seguimiento</span><b>{{ reporte.tarjetas|length }}</b></div>
+    <div class="ct-reporte-dato ct-reporte-dato--ok"><span>Mejoraron</span><b>{{ reporte.conteo.mejoro }}</b></div>
+    <div class="ct-reporte-dato"><span>Se mantienen</span><b>{{ reporte.conteo.mantiene }}</b></div>
+    <div class="ct-reporte-dato ct-reporte-dato--danger"><span>Empeoraron</span><b>{{ reporte.conteo.empeoro }}</b></div>
+  </section>
+
+  {% for t in reporte.tarjetas %}
+  <section class="ct-reporte-seccion ct-seguimiento">
+    <div class="ct-seguimiento-cabeza">
+      <h3 class="ct-reporte-h3">Zona {{ t.zona }} · Hilera {{ t.hilera }}</h3>
+      {% include "interfaz/parciales/badge.html" with nivel=t.veredicto.tono texto=t.veredicto.texto %}
+    </div>
+    <p class="ct-seguimiento-nota">{{ t.veredicto.nota }}</p>
+    {% if t.grafico %}{% with g=t.grafico %}
+    <figure class="ct-seguimiento-grafico">
+      <svg viewBox="0 0 640 248" role="img" aria-label="Vigor y verdor de la hilera {{ t.hilera }} de la zona {{ t.zona }} en cada vuelo, comparados con lo normal ese día">
+        {% for p in g.paneles %}
+        <text class="ct-graf-indice" x="{{ g.x_izq }}" y="{{ p.arriba|add:-8 }}">{{ p.nombre }}</text>
+        {% if p.vacio %}
+        <text class="ct-graf-vacio" x="{{ g.x_izq }}" y="{{ p.medio }}">Sin datos de {{ p.nombre }} en estos vuelos</text>
+        {% else %}
+        <line class="ct-graf-grilla" x1="{{ g.x_izq }}" x2="{{ g.x_der }}" y1="{{ p.arriba }}" y2="{{ p.arriba }}"/>
+        <line class="ct-graf-grilla" x1="{{ g.x_izq }}" x2="{{ g.x_der }}" y1="{{ p.medio }}" y2="{{ p.medio }}"/>
+        <line class="ct-graf-base" x1="{{ g.x_izq }}" x2="{{ g.x_der }}" y1="{{ p.abajo }}" y2="{{ p.abajo }}"/>
+        <text class="ct-graf-eje" x="{{ g.x_izq|add:-6 }}" y="{{ p.arriba|add:4 }}">{{ p.alto }}</text>
+        <text class="ct-graf-eje" x="{{ g.x_izq|add:-6 }}" y="{{ p.abajo|add:4 }}">{{ p.bajo }}</text>
+        <path class="ct-graf-mediana" d="{{ p.linea_mediana }}"/>
+        <path class="ct-graf-linea" d="{{ p.linea }}"/>
+        {% for m in p.marcas %}<circle class="ct-graf-punto ct-graf-punto--{{ m.nivel }}" cx="{{ m.x }}" cy="{{ m.y }}" r="4.5"><title>{{ m.titulo }}</title></circle>{% endfor %}
+        {% endif %}
+        {% endfor %}
+        {% for f in g.fechas %}<text class="ct-graf-fecha" x="{{ f.x }}" y="{{ g.y_fechas }}" text-anchor="{{ f.ancla }}">{{ f.texto }}</text>{% endfor %}
+      </svg>
+      <figcaption class="ct-barras-leyenda"><span class="ct-leyenda ct-leyenda--hilera">Hilera {{ t.hilera }}</span><span class="ct-leyenda ct-leyenda--mediana">Lo normal ese día (todas las hileras)</span><span>Más arriba es mejor.</span></figcaption>
+    </figure>
+    {% endwith %}{% endif %}
+    <div class="ct-reporte-tabla">
+    <table class="ct-table ct-tabla-reporte ct-tabla-seguimiento">
+      <thead><tr><th class="ct-col-fecha">Vuelo</th><th class="ct-col-nivel">Nivel</th><th class="ct-num">Vigor <small>NDVI</small></th><th class="ct-num">Verdor <small>NDRE</small></th></tr></thead>
+      <tbody>
+        {% for p in t.puntos %}
+        <tr><td class="ct-col-fecha">{{ p.fecha|date:"d/m/Y" }}</td><td class="ct-col-nivel">{% if p.volado %}{% include "interfaz/parciales/badge.html" with nivel=p.nivel %}{% else %}<span class="ct-reporte-detalle">Sin resultado</span>{% endif %}</td><td class="ct-num">{{ p.ndvi_texto }}</td><td class="ct-num">{{ p.ndre_texto }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </section>
+  {% empty %}
+  <section class="ct-reporte-seccion"><p class="ct-reporte-vacio ct-reporte-vacio--bloque">No hay hileras para mostrar con estos filtros.</p></section>
+  {% endfor %}
+
+  {% include "interfaz/reportes/_como_leer.html" with seguimiento=True %}
+</article>

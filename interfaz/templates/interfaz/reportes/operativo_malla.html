@@ -1,0 +1,55 @@
+{% comment %}Reporte operativo de malla. Misma plantilla en pantalla y en PDF; los botones de reparado solo en pantalla.{% endcomment %}
+<article class="ct-reporte">
+  {% include "interfaz/reportes/_encabezado.html" %}
+
+  <section class="ct-reporte-resumen" aria-label="Resumen de daños">
+    <div class="ct-reporte-dato ct-reporte-dato--principal"><span>Sectores con daño</span><b>{{ reporte.sectores|length }} <small>de {{ reporte.total_sectores }}</small></b></div>
+    <div class="ct-reporte-dato ct-reporte-dato--danger"><span>Roturas graves</span><b>{{ reporte.conteo.Grave }}</b></div>
+    <div class="ct-reporte-dato ct-reporte-dato--warn"><span>Moderadas</span><b>{{ reporte.conteo.Moderada }}</b></div>
+    <div class="ct-reporte-dato ct-reporte-dato--warn"><span>Leves</span><b>{{ reporte.conteo.Leve }}</b></div>
+    <div class="ct-reporte-dato ct-reporte-dato--ok"><span>{% if reporte.acumulado %}Sin confirmar{% else %}Ya reparadas{% endif %}</span><b>{% if reporte.acumulado %}{{ reporte.sin_confirmar }}{% else %}{{ reporte.reparadas }}{% endif %}</b></div>
+  </section>
+
+  {% if reporte.sectores %}
+  <section class="ct-reporte-seccion">
+    <h3 class="ct-reporte-h3">Sectores con daño por reparar <span class="ct-pill">{{ reporte.sectores|length }}</span></h3>
+    <div class="ct-reporte-tabla">
+    <table class="ct-table ct-tabla-reporte ct-tabla-sectores">
+      <thead><tr><th>Sector</th><th class="ct-num">Grave</th><th class="ct-num">Moderada</th><th class="ct-num">Leve</th><th class="ct-num">Total</th></tr></thead>
+      <tbody>
+        {% for s in reporte.sectores %}
+        <tr><td><b>{{ s.codigo }}</b> <span class="ct-caption">{{ s.descripcion|default:s.tipo }}</span></td><td class="ct-num{% if s.Grave %} ct-num--danger{% endif %}">{{ s.Grave }}</td><td class="ct-num{% if s.Moderada %} ct-num--warn{% endif %}">{{ s.Moderada }}</td><td class="ct-num{% if s.Leve %} ct-num--warn{% endif %}">{{ s.Leve }}</td><td class="ct-num"><b>{{ s.total }}</b></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="ct-reporte-seccion">
+    <h3 class="ct-reporte-h3">Roturas a reparar en terreno <span class="ct-pill">{{ reporte.por_reparar }}</span></h3>
+    <div class="ct-reporte-tabla">
+    <table class="ct-table ct-tabla-reporte ct-tabla-malla ct-tabla-apilable">
+      <thead><tr><th class="ct-col-ubicacion">Ubicación</th><th class="ct-col-foto">Foto</th><th class="ct-col-nivel">Gravedad</th><th class="ct-col-motivo">Estado</th><th class="ct-col-casilla">Reparado</th></tr></thead>
+      <tbody>
+        {% for f in reporte.filas %}
+        <tr{% if f.reparado_en %} class="ct-fila-reparada"{% endif %}>
+          <td class="ct-col-ubicacion"><b>{{ f.sector.codigo }}</b><span>{{ f.sector.descripcion|default:f.sector.tipo }}</span>{% if reporte.acumulado %}<span>Vuelo del {{ f.fecha|date:"d/m/Y" }}</span>{% endif %}</td>
+          <td class="ct-col-foto">{% include "interfaz/reportes/_foto_malla.html" with foto=f.foto %}</td>
+          <td class="ct-col-nivel">{% include "interfaz/parciales/badge.html" with nivel=f.tono texto=f.gravedad %}</td>
+          <td class="ct-col-motivo">{% if f.confirmada %}<b>Confirmada</b>{% else %}<b>Pendiente de confirmar</b>{% endif %}<span class="ct-reporte-detalle">{{ f.origen }}{% if f.nota %} · {{ f.nota }}{% endif %}</span></td>
+          <td class="ct-col-casilla" data-etiqueta="Reparada">
+            {% if f.reparado_en %}<span class="ct-casilla ct-casilla--marcada" role="img" aria-label="Reparada"></span><span class="ct-reporte-detalle">{{ f.reparado_en|date:"d/m/Y" }}</span>{% else %}<span class="ct-casilla" role="img" aria-label="Casilla para marcar a mano"></span>{% endif %}
+            {% if not en_pdf %}<form class="ct-reparado-form" method="post" action="{% url 'interfaz:reporte_reparado' f.id %}">{% csrf_token %}<input type="hidden" name="volver" value="{{ request.get_full_path }}"><input type="hidden" name="reparado" value="{% if f.reparado_en %}0{% else %}1{% endif %}"><button type="submit" class="btn btn-sm {% if f.reparado_en %}btn-outline-primary{% else %}btn-primary{% endif %} ct-btn ct-btn--reparado">{% if f.reparado_en %}Deshacer{% else %}Marcar reparada{% endif %}</button></form>{% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="ct-reporte-vacio">No hay roturas con estos filtros.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <p class="ct-reporte-nota">{% if reporte.acumulado %}Incluye las roturas de todos los vuelos exteriores que aún no se marcan como reparadas; una misma rotura puede aparecer en más de un vuelo. {% endif %}Las detecciones pendientes son roturas posibles que el operador todavía no confirma en la pestaña Malla. Marque la casilla a mano al reparar cada rotura.</p>
+</article>

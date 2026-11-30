@@ -1,0 +1,42 @@
+{% comment %}Auditoría del estado de la malla: todos los sectores, no solo los dañados. Misma plantilla en pantalla y en PDF.{% endcomment %}
+<article class="ct-reporte">
+  {% include "interfaz/reportes/_encabezado.html" %}
+
+  <section class="ct-reporte-resumen" aria-label="Resumen de la revisión">
+    <div class="ct-reporte-dato ct-reporte-dato--principal"><span>Sectores revisados</span><b>{{ reporte.revisados }} <small>de {{ reporte.total }}</small></b></div>
+    <div class="ct-reporte-dato ct-reporte-dato--ok"><span>Sin daños</span><b>{{ reporte.conteo.sin_danos }}</b></div>
+    <div class="ct-reporte-dato ct-reporte-dato--danger"><span>Con daños</span><b>{{ reporte.conteo.con_danos }}</b>{% if reporte.desglose %}<small>{{ reporte.desglose }}</small>{% endif %}</div>
+    <div class="ct-reporte-dato"><span>Por revisar</span><b>{{ reporte.conteo.por_revisar }}</b></div>
+    <div class="ct-reporte-dato"><span>Sin fotografías</span><b>{{ reporte.conteo.sin_fotos }}</b></div>
+  </section>
+
+  <section class="ct-reporte-seccion">
+    <h3 class="ct-reporte-h3">Esquema de la casa sombra</h3>
+    <div class="ct-reporte-esquema">{% include "interfaz/parciales/esquema_malla.html" with esquema=reporte.esquema fecha=reporte.fecha url_base=url_malla sector=None %}</div>
+    <p class="ct-reporte-veredicto ct-reporte-veredicto--{% if reporte.completa %}ok{% else %}warn{% endif %}">{% if reporte.completa %}Revisión completa: los {{ reporte.total }} sectores tienen fotografías y quedaron revisados.{% else %}Revisión incompleta: {% if reporte.conteo.por_revisar %}{{ reporte.conteo.por_revisar }} sector{{ reporte.conteo.por_revisar|pluralize:"es" }} por revisar{% endif %}{% if reporte.conteo.por_revisar and reporte.conteo.sin_fotos %} y {% endif %}{% if reporte.conteo.sin_fotos %}{{ reporte.conteo.sin_fotos }} sin fotografías en este vuelo{% endif %}.{% endif %}</p>
+  </section>
+
+  <section class="ct-reporte-seccion">
+    <h3 class="ct-reporte-h3">Estado de cada sector <span class="ct-pill">{{ reporte.total }}</span></h3>
+    <div class="ct-reporte-tabla">
+    <table class="ct-table ct-tabla-reporte ct-tabla-auditoria">
+      <thead><tr><th class="ct-col-ubicacion">Sector</th><th class="ct-col-nivel">Estado</th><th class="ct-num">Fotos</th><th class="ct-num">Grave</th><th class="ct-num">Moderada</th><th class="ct-num">Leve</th><th class="ct-col-motivo">Observaciones</th></tr></thead>
+      <tbody>
+        {% for f in reporte.filas %}
+        <tr>
+          <td class="ct-col-ubicacion"><b>{{ f.codigo }}</b><span>{{ f.descripcion|default:f.tipo }}</span></td>
+          <td class="ct-col-nivel">{% include "interfaz/parciales/badge.html" with nivel=f.estado.tono texto=f.estado.texto %}</td>
+          <td class="ct-num">{{ f.fotos }}</td>
+          <td class="ct-num{% if f.roturas.Grave %} ct-num--danger{% endif %}">{{ f.roturas.Grave }}</td>
+          <td class="ct-num{% if f.roturas.Moderada %} ct-num--warn{% endif %}">{{ f.roturas.Moderada }}</td>
+          <td class="ct-num{% if f.roturas.Leve %} ct-num--warn{% endif %}">{{ f.roturas.Leve }}</td>
+          <td class="ct-col-motivo">{% if f.estado.clave == "sin_fotos" %}No se fotografió en este vuelo.{% elif f.estado.clave == "sin_danos" %}Revisado sin daños{% if f.revisado_en %} el {{ f.revisado_en|date:"d/m/Y" }}{% endif %}.{% elif f.estado.clave == "por_revisar" %}Falta revisar sus fotografías.{% else %}{{ f.confirmadas }} rotura{{ f.confirmadas|pluralize }} confirmada{{ f.confirmadas|pluralize }}{% if f.reparadas %}, {{ f.reparadas }} ya reparada{{ f.reparadas|pluralize }}{% endif %}.{% endif %}{% if f.pendientes %}<span class="ct-reporte-detalle">{{ f.pendientes }} detección{{ f.pendientes|pluralize:"es" }} por confirmar</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <p class="ct-reporte-nota">{% if reporte.demo %}Incluye fotografías de demostración. {% endif %}Un sector queda revisado cuando tiene roturas confirmadas o cuando todas sus fotografías se marcaron sin daños en la pestaña Malla. Las detecciones automáticas pendientes no cuentan como daño hasta confirmarlas.</p>
+</article>
