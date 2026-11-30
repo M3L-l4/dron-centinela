@@ -85,6 +85,8 @@ def _resumen(resultado):
     causa = CAUSA.get(resultado.tipo_alerta, "")
     if causa and causa != "Ninguna":
         partes.append(f"{causa} (por revisar)")
+    if motivo.get("referencia_limitada"):
+        partes.append("solo daño foliar: menos de 6 hileras ese día para comparar el verdor")
     return " · ".join(partes) or "Sin reglas activadas"
 
 

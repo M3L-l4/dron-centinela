@@ -50,7 +50,7 @@ def manchas_visibles(resultado):
 
 
 def observaciones(resultado):
-    """Lo que se vio en la hilera, en frases cortas. Una hilera normal devuelve una sola frase."""
+    """Lo más importante que se vio en la hilera, en frases cortas: una por hallazgo, y una sola si está normal."""
     if resultado.nivel is None:
         return [sin_clasificar(resultado)]
     activadas = resultado.motivo.get("activadas", [])
@@ -63,10 +63,8 @@ def observaciones(resultado):
         dano = resultado.dano_foliar_pct
         texto = f"Cerca del {round(dano)} %" if dano else "Una parte"
         frases.append(f"{texto} de las hojas se ve amarillo, café o seco.")
-    regiones = len(manchas_visibles(resultado))
-    if regiones:
-        frases.append(f"Se {_plural(regiones, 'marcó', 'marcaron')} {regiones} "
-                      f"{_plural(regiones, 'zona', 'zonas')} con manchas en la foto.")
+    # Solo lo importante: las manchas ya se ven marcadas en la foto, y que la jornada tuvo pocas hileras queda
+    # en el detalle técnico.
     limitada = resultado.motivo.get("referencia_limitada")
     if not frases:
         if limitada:
@@ -74,9 +72,6 @@ def observaciones(resultado):
         else:
             frases.append("Se ve igual que el resto de las hileras." if resultado.nivel == ResultadoHilera.Nivel.VERDE
                           else "Se ve distinta al resto de las hileras.")
-    if limitada:
-        frases.append("Solo se revisó el daño visible en las hojas: para comparar su verdor con otras hileras "
-                      "hacen falta al menos 6 hileras fotografiadas el mismo día.")
     return frases
 
 

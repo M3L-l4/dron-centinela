@@ -368,7 +368,7 @@ class BotonesDeLaZonaTests(JornadaFicticia):
         manchada = self.client.get(reverse("interfaz:zonas"),
                                    {"zona": "A-1", "hilera": 3, "fecha": "2026-10-12", "parcial": 1})
         self.assertEqual(len(manchada.context["hilera_sel"]["foto"]["detecciones"]), 1)
-        self.assertContains(manchada, "Se marcó 1 zona con manchas en la foto.")
+        self.assertContains(manchada, "1 anomalía detectada")
 
     def test_hilera_sin_fotos_en_el_vuelo(self):
         panel = self.client.get(reverse("interfaz:zonas"),
