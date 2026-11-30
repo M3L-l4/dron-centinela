@@ -61,6 +61,12 @@ class MotivoAgrupadoTests(TestCase):
         self.assertEqual(motivo_sin_clasificar(r),
                          "No se clasificó: la alineación de RE y NIR quedó bajo el umbral (0,70) en 2 de 2 disparos.")
 
+    def test_umbral_propio_de_cada_banda(self):
+        r = resultado_falso([excluido(1, "RE: alineación no confiable (ECC 0,300 < 0,35)",
+                                      "NIR: alineación no confiable (ECC 0,200 < 0,22)")])
+        self.assertEqual(motivo_sin_clasificar(r), "No se clasificó: la alineación de RE y NIR quedó bajo el umbral "
+                                                   "(RE 0,35; NIR 0,22) en 1 de 1 disparo.")
+
     def test_otros_motivos_y_referencia_insuficiente(self):
         r = resultado_falso([{"disparo": 1, "motivo": "disparo incompleto: falta NIR"},
                              excluido(2, "RE: la alineación ECC no convergió")])
@@ -294,3 +300,4 @@ class SelectorVueloTests(JornadaFicticia):
                 respuesta = self.client.get(reverse(f"interfaz:{nombre}"))
                 self.assertNotContains(respuesta, "{#")
                 self.assertNotContains(respuesta, "{% comment")
+

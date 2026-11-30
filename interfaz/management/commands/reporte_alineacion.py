@@ -13,6 +13,7 @@ import statistics
 from django.core.management.base import BaseCommand
 
 from interfaz.models import Vuelo
+from procesamiento.alineacion import umbral_de
 from procesamiento.config import cargar_config
 from procesamiento.texto import decimal
 
@@ -40,10 +41,13 @@ class Command(BaseCommand):
     def handle(self, *args, vuelo, **options):
         cfg = cargar_config()["alineacion"]
         umbral = float(cfg["umbral_ecc"])
+        umbrales = {b: umbral_de(cfg, b) for b in ORDEN}
         referencia = cfg.get("banda_referencia", "R")
         vuelos = Vuelo.objects.filter(pk__in=vuelo) if vuelo else Vuelo.objects.exclude(estado=Vuelo.Estado.PENDIENTE)
         vuelos = vuelos.order_by("fecha", "pk").prefetch_related("imagenes")
-        self.stdout.write(f"Umbral ECC actual: {decimal(umbral)} (PROVISIONAL, config.toml). Referencia: banda {referencia}.")
+        propios = "; ".join(f"{b} {decimal(v)}" for b, v in umbrales.items() if b != referencia and v != umbral)
+        self.stdout.write(f"Umbral ECC actual: {decimal(umbral)}" + (f" ({propios})" if propios else "")
+                          + f" (PROVISIONAL, config.toml). Referencia: banda {referencia}.")
         por_banda = {b: [] for b in ORDEN}
         if not vuelos:
             self.stdout.write("No hay vuelos procesados.")
@@ -76,14 +80,14 @@ class Command(BaseCommand):
                     if banda != referencia and ecc is not None:
                         por_banda[banda].append(ecc)
                     self.stdout.write(f"    {banda:<3} ECC {decimal(ecc, 3) if ecc is not None else '—':>6}  "
-                                      f"{motivo_banda(banda, ecc, umbral, referencia, ms_excluido)}")
+                                      f"{motivo_banda(banda, ecc, umbrales[banda], referencia, ms_excluido)}")
 
         self.stdout.write("")
         self.stdout.write("Resumen por banda (todas las tomas listadas):")
         for banda, valores in por_banda.items():
             if not valores:
                 continue
-            bajo = sum(v < umbral for v in valores)
+            bajo = sum(v < umbrales[banda] for v in valores)
             self.stdout.write(f"  {banda:<3} n={len(valores)}  mín {decimal(min(valores), 3)}  "
                               f"mediana {decimal(statistics.median(valores), 3)}  máx {decimal(max(valores), 3)}  "
                               f"bajo el umbral: {bajo}")

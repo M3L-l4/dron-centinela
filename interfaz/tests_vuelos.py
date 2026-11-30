@@ -225,15 +225,17 @@ class ProcesarVuelosTests(MediaTemporal):
         self.assertEqual((ResultadoHilera.objects.count(), Imagen.objects.count(), Vuelo.objects.count()), antes)
         self.assertEqual(Vuelo.objects.get(pk=self.vuelos[0].pk).estado, "PROCESADO")
 
-    def test_menos_de_seis_hileras_es_referencia_insuficiente(self):
+    def test_menos_de_seis_hileras_se_clasifican_solo_por_dano_foliar(self):
         otra = generar(date(2026, 9, 3), semilla=2, disparos=1, carpeta=Path(self.media) / "otra")
         Vuelo.objects.filter(pk__in=[v.pk for v in otra[:4]]).delete()
         self.procesar()
         resultados = ResultadoHilera.objects.filter(vuelo__fecha=date(2026, 9, 3))
         self.assertEqual(resultados.count(), 4)
         for r in resultados:
-            self.assertIsNone(r.nivel)
+            self.assertIsNotNone(r.nivel)
+            self.assertTrue(r.motivo["referencia_limitada"])
             self.assertIn("referencia insuficiente", r.motivo["resumen"])
+            self.assertEqual(r.motivo["activadas"], [] if r.nivel == "VERDE" else ["daño foliar %"])
 
     def test_pantallas_leen_los_resultados(self):
         inicio = self.client.get(reverse("interfaz:inicio"))

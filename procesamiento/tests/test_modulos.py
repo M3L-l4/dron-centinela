@@ -78,6 +78,26 @@ class TextoTests(unittest.TestCase):
         self.assertRegex(registro.motivo, r"^alineación no confiable \(ECC \d,\d{3} < 1,50\)$")
 
 
+class UmbralPorBandaTests(unittest.TestCase):
+    def test_cada_banda_usa_su_umbral_o_el_general(self):
+        cfg = {"umbral_ecc": 0.7, "umbral_ecc_banda": {"NIR": 0.22}}
+        self.assertEqual(alineacion.umbral_de(cfg, "NIR"), 0.22)
+        self.assertEqual(alineacion.umbral_de(cfg, "G"), 0.7)
+        self.assertEqual(alineacion.umbral_de(cfg), 0.7)
+        bandas, _ = sintetico.disparo(condicion="sana", semilla=5)
+        registro = alineacion.registrar(bandas["R"], bandas["NIR"], dict(cfg, umbral_ecc=1.5), nombre_banda="NIR")
+        self.assertTrue(registro.motivo == "" or "< 0,22" in registro.motivo)
+
+    def test_correlacion_cruzada_distingue_la_misma_escena_de_otra(self):
+        sana, _ = sintetico.disparo(condicion="sana", semilla=5)
+        otra, _ = sintetico.disparo(condicion="sana", semilla=9)
+        cfg = CFG["alineacion"]
+        misma = alineacion.correlacion(sana["RE"], sana["NIR"], cfg)
+        distinta = alineacion.correlacion(sana["RE"], otra["NIR"], cfg)
+        self.assertGreater(misma, float(cfg["umbral_cruce_re_nir"]))
+        self.assertLess(distinta, misma)
+
+
 class CalibracionTests(unittest.TestCase):
     def test_sin_xmp_solo_normaliza_y_es_relativa(self):
         # Ec. 9 de la guía DJI: se normaliza por 2^bits (uint16 -> 65536).
@@ -274,11 +294,17 @@ class ClasificacionTests(unittest.TestCase):
         valores = {x["regla"]: x["valor"] for x in r["manchas"]["motivo"]["reglas"]}
         self.assertEqual(valores["daño foliar %"], 8.0)
 
-    def test_referencia_insuficiente(self):
-        r = clasificacion.clasificar([_hilera(i) for i in range(5)], {}, UMBRALES)
-        for valor in r.values():
-            self.assertIsNone(valor["nivel"])
-            self.assertIn("referencia insuficiente", valor["motivo"]["resumen"])
+    def test_referencia_insuficiente_clasifica_solo_por_dano_foliar(self):
+        # Con menos de 6 hileras no se comparan los índices, pero el daño foliar (absoluto) sí clasifica.
+        hileras = [_hilera(0, dano=0.0), _hilera(1, dano=8.0), _hilera(2, dano=20.0), _hilera(3, dano=None)]
+        r = clasificacion.clasificar(hileras, {}, UMBRALES)
+        self.assertEqual([r[i]["nivel"] for i in range(4)], ["VERDE", "AMARILLO", "ROJO", None])
+        self.assertEqual([r[i]["tipo_alerta"] for i in range(3)], ["NINGUNA", "ENFERMEDAD", "ENFERMEDAD"])
+        for i in range(3):
+            self.assertTrue(r[i]["motivo"]["referencia_limitada"])
+            self.assertIn("referencia insuficiente (4 hileras válidas; se exigen 6)", r[i]["motivo"]["resumen"])
+            self.assertEqual([x["regla"] for x in r[i]["motivo"]["reglas"]], ["daño foliar %"])
+        self.assertIn("sin daño foliar medido", r[3]["motivo"]["resumen"])
 
     def test_hilera_sin_datos_no_se_clasifica(self):
         hileras = [_hilera(i) for i in range(6)] + [{"clave": "x", "valida": False, "motivo_invalida": "datos insuficientes"}]

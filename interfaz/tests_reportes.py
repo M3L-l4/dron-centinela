@@ -151,6 +151,14 @@ class LenguajeSimpleTests(TestCase):
         self.assertEqual(lenguaje.observaciones(normal), ["Se ve igual que el resto de las hileras."])
         self.assertEqual(lenguaje.causa(normal), "")
 
+    def test_referencia_limitada_lo_dice(self):
+        from . import lenguaje
+        r = self.resultado(nivel="VERDE", tipo="NINGUNA", activadas=[], referencia_limitada=True)
+        self.assertEqual(lenguaje.observaciones(r)[0], "No se ven hojas amarillas, cafés ni secas.")
+        self.assertIn("al menos 6 hileras", lenguaje.observaciones(r)[1])
+        r = self.resultado(dano=20, activadas=["daño foliar %"], referencia_limitada=True)
+        self.assertEqual(lenguaje.observaciones(r)[0], "Cerca del 20 % de las hojas se ve amarillo, café o seco.")
+
     def test_sin_analizar(self):
         from . import lenguaje
         casos = (({"sin_dron": True}, "no son de la cámara del dron"),

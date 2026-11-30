@@ -121,27 +121,32 @@ def motivo_sin_clasificar(resultado):
     total = len(excluidos) + (resultado.n_disparos or 0)
     unidad = "disparo" if total == 1 else "disparos"
     bajo, no_convergio, otros = defaultdict(set), defaultdict(set), defaultdict(set)
-    umbral_texto = None
+    umbral_banda = {}
     for excluido in excluidos:
         texto, disparo = excluido.get("motivo") or "sin datos", excluido.get("disparo")
         ecc = list(_ECC_BAJO.finditer(texto))
         sin_convergencia = list(_ECC_NO_CONVERGIO.finditer(texto))
         for m in ecc:
             bajo[m["banda"]].add(disparo)
-            umbral_texto = umbral_texto or decimal(float(m["umbral"].replace(",", ".")))
+            umbral_banda.setdefault(m["banda"], decimal(float(m["umbral"].replace(",", "."))))
         for m in sin_convergencia:
             no_convergio[m["banda"]].add(disparo)
         if not ecc and not sin_convergencia:
             otros[texto.removeprefix("no confiable · ")].add(disparo)
-    # El umbral guardado en el Vuelo manda; los vuelos anteriores a ese campo usan el del texto.
+    # Con un solo umbral para todas las bandas, el guardado en el Vuelo manda (los vuelos anteriores a ese
+    # campo usan el del texto). Con umbrales por banda (umbral_ecc_banda) se muestra el de cada una.
     umbral = getattr(resultado.vuelo, "umbral_ecc", None)
-    if umbral is not None:
-        umbral_texto = decimal(umbral)
+    if umbral is not None and len(set(umbral_banda.values())) <= 1:
+        umbral_banda = {b: decimal(umbral) for b in umbral_banda}
+
+    def umbral_texto(bandas):
+        valores = {umbral_banda[b] for b in bandas}
+        return valores.pop() if len(valores) == 1 else "; ".join(f"{b} {umbral_banda[b]}" for b in bandas)
 
     partes = []
     for i, (n, bandas) in enumerate(_por_banda(bajo)):
         if i == 0:
-            partes.append(f"la alineación de {_enumerar(bandas)} quedó bajo el umbral ({umbral_texto}) "
+            partes.append(f"la alineación de {_enumerar(bandas)} quedó bajo el umbral ({umbral_texto(bandas)}) "
                           f"en {n} de {total} {unidad}")
         else:
             partes[-1] += f", y la de {_enumerar(bandas)} en {n} de {total} {unidad}"

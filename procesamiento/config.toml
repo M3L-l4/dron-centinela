@@ -26,7 +26,17 @@ panel = {}
 [alineacion]
 banda_referencia = "R"
 umbral_ecc = 0.70          # PROVISIONAL (SUPUESTO S4): bajo esta correlación el disparo es "no confiable".
+                           # Vale para G y para la RGB (visible contra visible).
                            # No bajarlo para aceptar tomas oblicuas; recalibrar con `manage.py reporte_alineacion`.
+# Umbral propio de cada banda (si no está aquí, vale umbral_ecc). La ECC de una alineación correcta depende
+# de la banda: frente a R, la vegetación tiene otra textura en RE y sobre todo en NIR, y la RGB es otra
+# cámara, a otra distancia de las plantas. PROVISIONAL, calibrado con el primer vuelo cenital real
+# (23-11-2026, 39 disparos a ~3,4 m de altura): alineaciones correctas (revisadas a la vista) dieron
+# G 0,68 a 0,86, RE 0,43 a 0,58, NIR 0,24 a 0,41 y RGB 0,51 a 0,56; con bandas de otro disparo, 0,13 a 0,16.
+umbral_ecc_banda = { G = 0.60, RE = 0.35, NIR = 0.22, RGB = 0.40 }
+# Control cruzado: RE y NIR, ya alineadas cada una con R, deben coincidir entre sí (son espectralmente
+# parecidas). PROVISIONAL: en el mismo vuelo dio 0,67 a 0,72; con una banda de otro disparo, 0,08 a 0,28.
+umbral_cruce_re_nir = 0.45
 escala_gruesa = 0.25       # paso grueso: prueba los puntos de partida a esta escala
 iteraciones_gruesa = 100
 escala = 0.5               # PROVISIONAL: paso fino; la ECC se calcula a esta escala para acelerar

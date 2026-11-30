@@ -57,9 +57,16 @@ def observaciones(resultado):
     if regiones:
         frases.append(f"Se {_plural(regiones, 'marcó', 'marcaron')} {regiones} "
                       f"{_plural(regiones, 'zona', 'zonas')} con manchas en la foto.")
+    limitada = resultado.motivo.get("referencia_limitada")
     if not frases:
-        frases.append("Se ve igual que el resto de las hileras." if resultado.nivel == ResultadoHilera.Nivel.VERDE
-                      else "Se ve distinta al resto de las hileras.")
+        if limitada:
+            frases.append("No se ven hojas amarillas, cafés ni secas.")
+        else:
+            frases.append("Se ve igual que el resto de las hileras." if resultado.nivel == ResultadoHilera.Nivel.VERDE
+                          else "Se ve distinta al resto de las hileras.")
+    if limitada:
+        frases.append("Solo se revisó el daño visible en las hojas: para comparar su verdor con otras hileras "
+                      "hacen falta al menos 6 hileras fotografiadas el mismo día.")
     return frases
 
 
