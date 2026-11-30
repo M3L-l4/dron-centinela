@@ -1,0 +1,121 @@
+/* Zoom en las fotos de la malla (.ct-visor[data-zoom]): rueda del mouse, doble clic, pellizco (dos dedos) y los
+   botones − / + / foto completa. Con la foto acercada se arrastra para moverla. Al acercar por primera vez se
+   cambia la miniatura por la foto original (data-original), para ver el detalle de la rotura.
+   Mientras se dibuja una rotura (.ct-visor--dibujo) arrastrar dibuja en vez de mover; el zoom sigue andando y
+   el rectángulo queda bien ubicado porque malla.js mide la foto ya acercada. Sin JavaScript se ve la foto normal. */
+(function () {
+  var MAX = 8, PASO = 1.5, ALTA = 1.4;
+
+  function iniciar(visor) {
+    var lienzo = visor.querySelector(".ct-visor-lienzo");
+    var img = lienzo.querySelector("img");
+    var nivel = visor.querySelector(".ct-zoom-nivel");
+    var completa = visor.querySelector('[data-zoom-accion="completa"]');
+    var escala = 1, tx = 0, ty = 0, original = false;
+    var punteros = {}, arrastre = null, pellizco = null;
+
+    function limitar() {
+      var w = lienzo.offsetWidth, h = lienzo.offsetHeight;
+      tx = Math.min(0, Math.max(w - w * escala, tx));
+      ty = Math.min(0, Math.max(h - h * escala, ty));
+    }
+
+    function pintar() {
+      limitar();
+      lienzo.style.transform = "translate(" + tx + "px," + ty + "px) scale(" + escala + ")";
+      lienzo.style.setProperty("--zoom-inv", String(1 / escala));
+      visor.classList.toggle("ct-visor--acercado", escala > 1.001);
+      nivel.textContent = Math.round(escala * 100) + " %";
+      completa.hidden = escala <= 1.001;
+      if (escala >= ALTA && !original && visor.dataset.original) cargarOriginal();
+    }
+
+    function cargarOriginal() {
+      original = true;
+      var alta = new Image();
+      alta.onload = function () { img.src = alta.src; };
+      alta.src = visor.dataset.original; // si no está disponible, se sigue con la miniatura
+    }
+
+    // Lleva la escala a `nueva` dejando fijo el punto (x, y) del visor (en px desde su esquina).
+    function zoomEn(nueva, x, y) {
+      nueva = Math.min(MAX, Math.max(1, nueva));
+      var u = (x - tx) / escala, v = (y - ty) / escala;
+      escala = nueva;
+      tx = x - u * escala;
+      ty = y - v * escala;
+      pintar();
+    }
+
+    function local(evento) {
+      var caja = visor.getBoundingClientRect();
+      return { x: evento.clientX - caja.left, y: evento.clientY - caja.top };
+    }
+
+    function centro() { return { x: lienzo.offsetWidth / 2, y: lienzo.offsetHeight / 2 }; }
+
+    visor.querySelector(".ct-zoom").addEventListener("click", function (evento) {
+      var boton = evento.target.closest("[data-zoom-accion]");
+      if (!boton) return;
+      var c = centro();
+      if (boton.dataset.zoomAccion === "mas") zoomEn(escala * PASO, c.x, c.y);
+      else if (boton.dataset.zoomAccion === "menos") zoomEn(escala / PASO, c.x, c.y);
+      else { escala = 1; tx = ty = 0; pintar(); }
+    });
+
+    visor.addEventListener("wheel", function (evento) {
+      if (evento.target.closest(".ct-zoom")) return;
+      evento.preventDefault();
+      var p = local(evento);
+      zoomEn(escala * Math.pow(1.0015, -evento.deltaY), p.x, p.y);
+    }, { passive: false });
+
+    visor.addEventListener("dblclick", function (evento) {
+      if (visor.classList.contains("ct-visor--dibujo") || evento.target.closest(".ct-zoom")) return;
+      var p = local(evento);
+      if (escala > 1.001) { escala = 1; tx = ty = 0; pintar(); } else zoomEn(2.5, p.x, p.y);
+    });
+
+    visor.addEventListener("pointerdown", function (evento) {
+      if (evento.target.closest(".ct-zoom")) return;
+      punteros[evento.pointerId] = local(evento);
+      var ids = Object.keys(punteros);
+      if (ids.length === 2) {
+        var a = punteros[ids[0]], b = punteros[ids[1]];
+        pellizco = { distancia: Math.hypot(a.x - b.x, a.y - b.y), escala: escala };
+        arrastre = null;
+        return;
+      }
+      if (visor.classList.contains("ct-visor--dibujo") || escala <= 1.001) return;
+      arrastre = { x: evento.clientX - tx, y: evento.clientY - ty };
+      visor.classList.add("ct-visor--moviendo");
+      try { visor.setPointerCapture(evento.pointerId); } catch (e) { /* sin captura igual se mueve dentro de la foto */ }
+    });
+
+    visor.addEventListener("pointermove", function (evento) {
+      if (!(evento.pointerId in punteros)) return;
+      punteros[evento.pointerId] = local(evento);
+      var ids = Object.keys(punteros);
+      if (pellizco && ids.length === 2) {
+        var a = punteros[ids[0]], b = punteros[ids[1]];
+        zoomEn(pellizco.escala * Math.hypot(a.x - b.x, a.y - b.y) / pellizco.distancia, (a.x + b.x) / 2, (a.y + b.y) / 2);
+      } else if (arrastre) {
+        tx = evento.clientX - arrastre.x;
+        ty = evento.clientY - arrastre.y;
+        pintar();
+      }
+    });
+
+    function soltar(evento) {
+      delete punteros[evento.pointerId];
+      if (Object.keys(punteros).length < 2) pellizco = null;
+      if (!Object.keys(punteros).length) { arrastre = null; visor.classList.remove("ct-visor--moviendo"); }
+    }
+    visor.addEventListener("pointerup", soltar);
+    visor.addEventListener("pointercancel", soltar);
+    window.addEventListener("resize", pintar);
+    pintar();
+  }
+
+  document.querySelectorAll(".ct-visor[data-zoom]").forEach(iniciar);
+})();

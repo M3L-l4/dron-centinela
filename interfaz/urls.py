@@ -14,6 +14,7 @@ urlpatterns = [
     path("reportes/<slug:slug>/pdf/", views.reporte_pdf, name="reporte_pdf"),
     path("reportes/malla/danos/<int:pk>/reparado/", views.reporte_reparado, name="reporte_reparado"),
     path("malla/", views.malla, name="malla"),
+    path("imagenes/<int:pk>/original/", views.imagen_original, name="imagen_original"),
     path("malla/danos/nuevo/", views.malla_marcar, name="malla_marcar"),
     path("malla/danos/<int:pk>/confirmar/", views.malla_confirmar, name="malla_confirmar"),
     path("malla/danos/<int:pk>/descartar/", views.malla_descartar, name="malla_descartar"),

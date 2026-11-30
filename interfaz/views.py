@@ -6,7 +6,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.core.files.storage import default_storage
 from django.db import transaction
-from django.http import Http404, HttpResponse, JsonResponse
+from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse
@@ -557,6 +557,20 @@ def reporte_pdf(request, slug):
     respuesta = HttpResponse(pdf, content_type="application/pdf")
     respuesta["Content-Disposition"] = f'attachment; filename="{rep.nombre_pdf(tipo, ctx)}"'
     return respuesta
+
+
+def imagen_original(request, pk):
+    """La foto original (en resolución completa) para acercarla en el visor de la malla. Solo se entregan
+    archivos que están dentro de MEDIA_ROOT (las cargas y las fotos de ejemplo)."""
+    imagen = get_object_or_404(Imagen, pk=pk)
+    media = Path(settings.MEDIA_ROOT).resolve()
+    try:
+        ruta = Path(imagen.ruta_original).resolve()
+    except (OSError, ValueError):
+        raise Http404("La foto original no está disponible.")
+    if not ruta.is_relative_to(media) or not ruta.is_file():
+        raise Http404("La foto original no está disponible.")
+    return FileResponse(open(ruta, "rb"))
 
 
 @require_POST

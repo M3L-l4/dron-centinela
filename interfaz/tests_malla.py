@@ -1,8 +1,10 @@
 """Pruebas de la pestaña Malla: estado del sector y acciones del operador."""
 
+import tempfile
 from datetime import date
+from pathlib import Path
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -193,3 +195,32 @@ class PantallaMallaTests(BaseMalla):
                                      {"fecha": FECHA.isoformat(), "sector": "TECHO-3"}, follow=True)
         self.assertContains(respuesta, 'class="ct-avisos"')
         self.assertContains(respuesta, 'data-bs-dismiss="alert"')
+
+
+class ZoomFotoTests(BaseMalla):
+    """El visor se puede acercar y, al acercar, pide la foto original."""
+
+    def test_visor_con_controles_de_zoom(self):
+        Imagen.objects.filter(pk=self.imagen.pk).update(ruta_miniatura="miniaturas/1/x.jpg")
+        respuesta = self.client.get(reverse("interfaz:malla"), {"fecha": FECHA.isoformat(), "sector": "TECHO-3"})
+        self.assertContains(respuesta, f'data-zoom data-original="/imagenes/{self.imagen.pk}/original/"')
+        self.assertContains(respuesta, 'aria-label="Acercar"')
+        self.assertContains(respuesta, "interfaz/js/zoom.js")
+
+    def test_entrega_la_original_solo_si_esta_dentro_de_media(self):
+        with tempfile.TemporaryDirectory() as media, override_settings(MEDIA_ROOT=media):
+            foto = Path(media) / "cargas" / "DJI_0001_D.JPG"
+            foto.parent.mkdir()
+            foto.write_bytes(b"\xff\xd8\xff jpg")
+            Imagen.objects.filter(pk=self.imagen.pk).update(ruta_original=str(foto))
+            url = reverse("interfaz:imagen_original", args=[self.imagen.pk])
+            respuesta = self.client.get(url)
+            self.assertEqual(respuesta.status_code, 200)
+            self.assertEqual(b"".join(respuesta.streaming_content), b"\xff\xd8\xff jpg")
+            respuesta.close()  # en Windows el archivo abierto impediría borrar la carpeta temporal
+            fuera = Path(tempfile.gettempdir()) / "fuera.jpg"
+            Imagen.objects.filter(pk=self.imagen.pk).update(ruta_original=str(fuera))
+            self.assertEqual(self.client.get(url).status_code, 404)
+            Imagen.objects.filter(pk=self.imagen.pk).update(ruta_original=str(Path(media) / "cargas" / "no.jpg"))
+            self.assertEqual(self.client.get(url).status_code, 404)
+        self.assertEqual(self.client.get(reverse("interfaz:imagen_original", args=[999999])).status_code, 404)
