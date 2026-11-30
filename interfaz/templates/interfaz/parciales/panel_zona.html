@@ -25,6 +25,7 @@
   {% for h in zona.hileras %}<span class="ct-chip{% if h.nivel != 'ok' %} ct-chip--{{ h.nivel }}{% endif %}"{% if h.nivel == 'sin' %} title="Sin clasificar"{% endif %}>{{ h.numero }}</span>{% endfor %}
 </div>
 <div class="ct-panel-acciones">
-  <button type="button" class="btn btn-primary ct-btn w-100"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 17 5-5 4 4 3-3 4.5 4.5"/></svg>Ver imágenes de la zona</button>
-  <button type="button" class="btn btn-outline-primary ct-btn w-100"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="7" height="15" rx="1.5"/><rect x="13.5" y="4.5" width="7" height="15" rx="1.5"/></svg>Comparar con vuelo anterior</button>
+  <a class="btn btn-primary ct-btn w-100" href="{{ url_imagenes }}"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 17 5-5 4 4 3-3 4.5 4.5"/></svg>Ver imágenes de la zona</a>
+  {% if url_comparar %}<a class="btn btn-outline-primary ct-btn w-100" href="{{ url_comparar }}"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="7" height="15" rx="1.5"/><rect x="13.5" y="4.5" width="7" height="15" rx="1.5"/></svg>Comparar con vuelo anterior</a>
+  {% else %}<button type="button" class="btn btn-outline-primary ct-btn w-100" disabled title="Hace falta un vuelo anterior procesado"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="7" height="15" rx="1.5"/><rect x="13.5" y="4.5" width="7" height="15" rx="1.5"/></svg>Comparar con vuelo anterior</button>{% endif %}
 </div>

@@ -845,6 +845,14 @@ td.ct-col-ubicacion{white-space:nowrap!important}
 .ct-sectores-barras-pista{display:block}
 .ct-sectores-barras .ct-barra-apilada{height:14px;background:none}
 .ct-sectores-barras-n{text-align:right;font-variant-numeric:tabular-nums}
+/* Imágenes de una zona */
+.ct-galeria{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.ct-galeria-foto{display:flex;flex-direction:column;gap:6px;color:var(--ink-muted);text-decoration:none;font-size:12px}
+.ct-galeria-foto img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:var(--radius-sm);background:var(--surface-sunken);box-shadow:inset 0 0 0 1px var(--border);transition:transform .15s,box-shadow .15s}
+.ct-galeria-foto:hover img{box-shadow:0 0 0 2px var(--brand)}
+.ct-galeria-foto:focus-visible{outline:3px solid var(--select);outline-offset:2px;border-radius:var(--radius-sm)}
+.ct-galeria-foto--descartada img{opacity:.55}
+.ct-galeria-grupo .ct-card-title .ct-badge{margin-left:6px;vertical-align:middle}
 /* Botones de los reportes detallados */
 .ct-reportes-detalle{display:flex;flex-direction:column}
 .ct-botones{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:var(--space-4)}

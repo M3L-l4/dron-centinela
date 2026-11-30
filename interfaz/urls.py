@@ -7,6 +7,7 @@ app_name = "interfaz"
 urlpatterns = [
     path("", views.inicio, name="inicio"),
     path("zonas/", views.zonas, name="zonas"),
+    path("zonas/<str:codigo>/imagenes/", views.zona_imagenes, name="zona_imagenes"),
     path("cargas/", views.cargas, name="cargas"),
     path("reportes/", views.reportes, name="reportes"),
     path("reportes/<slug:slug>/", views.reporte, name="reporte"),

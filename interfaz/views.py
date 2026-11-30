@@ -16,11 +16,12 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from . import datos_demo as demo
+from . import lenguaje
 from . import resultados
 from . import reportes as rep
 from . import revision_malla as rm
 from .forms import CargaForm, DanoManualForm
-from .models import Carga, DanoMalla, Imagen, SectorMalla, Vuelo, Zona
+from .models import Carga, DanoMalla, Hilera, Imagen, SectorMalla, Vuelo, Zona
 from .servicios.automatico import hay_trabajo, programar_procesamiento
 from .servicios.pdf import PdfNoDisponible, css_incrustado, html_a_pdf
 from .servicios.registro import registrar_vuelo
@@ -260,11 +261,67 @@ def inicio(request):
     })
 
 
+def _acciones_zona(zona, datos):
+    """Enlaces de los botones del panel de la zona: sus imágenes del vuelo y la comparación con el vuelo
+    anterior (el reporte de seguimiento con las hileras de la zona). Con datos de ejemplo no hay qué comparar."""
+    if zona is None:
+        return {}
+    fecha = datos["vuelo"]
+    acciones = {"url_imagenes": reverse("interfaz:zona_imagenes", args=[zona["codigo"]])
+                + (f"?fecha={fecha.isoformat()}" if fecha else "")}
+    if not datos["demo"] and fecha:
+        anteriores = [f for f in resultados.fechas_jornadas() if f < fecha]
+        hileras = Hilera.objects.filter(zona__nombre=zona["codigo"]).order_by("numero").values_list("pk", flat=True)
+        if anteriores and hileras:
+            consulta = [("hileras", pk) for pk in list(hileras)[:rep.MAX_HILERAS_SEGUIMIENTO]]
+            consulta += [("desde", anteriores[0].isoformat()), ("hasta", fecha.isoformat())]
+            acciones["url_comparar"] = reverse("interfaz:reporte", args=["seguimiento"]) + "?" + urlencode(consulta)
+    return acciones
+
+
+def zona_imagenes(request, codigo):
+    """Fotos RGB de la zona en un vuelo, agrupadas por hilera, con lo que se vio en cada una."""
+    datos = _datos(_vuelo_pedido(request))
+    zona = _zona(codigo, datos)
+    if zona is None:
+        raise Http404("Zona inexistente")
+    fecha = datos["vuelo"]
+    grupos = []
+    if datos["demo"]:
+        grupos.append({"titulo": f"Zona {codigo}", "nivel": zona["nivel"], "frases": [],
+                       "fotos": [{"url": zona["foto"].get("url") or zona["foto"].get("fondo"), "texto": "Foto de ejemplo",
+                                  "usada": True}] if zona["foto"].get("url") or zona["foto"].get("fondo") else []})
+    else:
+        por_hilera = {r.hilera_id: r for r in resultados.resultados_de(fecha) if r.hilera.zona.nombre == codigo}
+        imagenes = (Imagen.objects.filter(vuelo__fecha=fecha, vuelo__tipo=Vuelo.Tipo.INTERIOR,
+                                          vuelo__estado=Vuelo.Estado.PROCESADO, zona__nombre=codigo)
+                    .exclude(ruta_miniatura="").select_related("hilera").order_by("hilera__numero", "num_disparo"))
+        por_grupo = {}
+        for imagen in imagenes:
+            por_grupo.setdefault(imagen.hilera_id, []).append(imagen)
+        for hilera_id, fotos in por_grupo.items():
+            r = por_hilera.get(hilera_id)
+            hilera = fotos[0].hilera
+            grupos.append({
+                "titulo": f"Hilera {hilera.numero}" if hilera else "Sin hilera",
+                "nivel": resultados.nivel(r) if r else "sin",
+                "frases": lenguaje.observaciones(r) if r else [],
+                "fotos": [{"url": settings.MEDIA_URL + f.ruta_miniatura,
+                           "texto": f"Disparo {f.num_disparo}" if f.num_disparo else "Foto",
+                           "usada": bool((f.metricas or {}).get("confiable", True))} for f in fotos],
+            })
+    return render(request, "interfaz/zona_imagenes.html", {
+        "seccion": "zonas", "zona": zona, "fecha": fecha, "grupos": grupos, "datos_demo": datos["demo"],
+        "total": sum(len(g["fotos"]) for g in grupos),
+        "volver": reverse("interfaz:zonas") + "?" + urlencode({"zona": codigo, **({"fecha": fecha.isoformat()} if fecha else {})}),
+    })
+
+
 def zonas(request):
     datos = _datos(_vuelo_pedido(request))
     zona = (_zona(request.GET.get("zona", ""), datos) or _zona(demo.ZONA_INICIAL, datos)
             or (_zona(datos["zonas"][0]["codigo"], datos) if datos["zonas"] else None))
-    contexto = {"seccion": "zonas", "zona": zona, "datos_demo": datos["demo"],
+    contexto = {"seccion": "zonas", "zona": zona, "datos_demo": datos["demo"], **_acciones_zona(zona, datos),
                 **_contexto_vuelo(request, datos, zona["codigo"] if zona else None)}
     if request.GET.get("parcial"):
         return render(request, "interfaz/parciales/panel_zona.html", contexto)

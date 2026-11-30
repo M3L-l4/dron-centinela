@@ -301,3 +301,41 @@ class SelectorVueloTests(JornadaFicticia):
                 self.assertNotContains(respuesta, "{#")
                 self.assertNotContains(respuesta, "{% comment")
 
+
+class BotonesDeLaZonaTests(JornadaFicticia):
+    """El panel de la zona abre sus imágenes y la compara con el vuelo anterior (reporte de seguimiento)."""
+
+    def setUp(self):
+        super().setUp()
+        anterior = self.vuelo("A-1", fecha=date(2026, 10, 5))
+        self.resultado(anterior, 1, "VERDE")
+        self.actual = self.vuelo("A-1")
+        self.resultado(self.actual, 1, "ROJO", {"valida": True, "activadas": ["z robusto NDRE"]})
+        hilera = Hilera.objects.get(zona__nombre="A-1", numero=1)
+        for num, confiable in ((1, True), (2, False)):
+            imagen = self.disparo(self.actual, num, confiable)
+            imagen.hilera, imagen.ruta_miniatura = hilera, f"miniaturas/{self.actual.pk}/{num}.jpg"
+            imagen.save()
+
+    def test_panel_enlaza_imagenes_y_comparacion(self):
+        panel = self.client.get(reverse("interfaz:zonas"), {"zona": "A-1", "fecha": "2026-10-12", "parcial": 1})
+        self.assertContains(panel, 'href="/zonas/A-1/imagenes/?fecha=2026-10-12"')
+        self.assertContains(panel, "/reportes/seguimiento/?hileras=")
+        self.assertContains(panel, "desde=2026-10-05&amp;hasta=2026-10-12")
+
+    def test_imagenes_de_la_zona_por_hilera(self):
+        respuesta = self.client.get(reverse("interfaz:zona_imagenes", args=["A-1"]), {"fecha": "2026-10-12"})
+        grupo, = respuesta.context["grupos"]
+        self.assertEqual((grupo["titulo"], grupo["nivel"]), ("Hilera 1", "danger"))
+        self.assertEqual([(f["texto"], f["usada"]) for f in grupo["fotos"]], [("Disparo 1", True), ("Disparo 2", False)])
+        self.assertIn("menos verdes", grupo["frases"][0])
+        self.assertContains(respuesta, "no se usó en el análisis")
+        self.assertContains(respuesta, f'src="/media/miniaturas/{self.actual.pk}/1.jpg"')
+
+    def test_zona_inexistente(self):
+        self.assertEqual(self.client.get(reverse("interfaz:zona_imagenes", args=["Z-9"])).status_code, 404)
+
+    def test_sin_vuelo_anterior_el_boton_de_comparar_queda_desactivado(self):
+        Vuelo.objects.filter(fecha=date(2026, 10, 5)).delete()
+        panel = self.client.get(reverse("interfaz:zonas"), {"zona": "A-1", "parcial": 1})
+        self.assertContains(panel, "Hace falta un vuelo anterior procesado")
