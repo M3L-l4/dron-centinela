@@ -41,6 +41,7 @@
       })
       .then(function (html) {
         panel.innerHTML = html;
+        if (window.centinelaZoom) window.centinelaZoom(panel);
         history.replaceState(null, "", url);
       })
       .catch(function () {

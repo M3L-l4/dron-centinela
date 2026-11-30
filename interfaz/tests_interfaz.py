@@ -370,6 +370,19 @@ class BotonesDeLaZonaTests(JornadaFicticia):
         self.assertEqual(len(manchada.context["hilera_sel"]["foto"]["detecciones"]), 1)
         self.assertContains(manchada, "1 anomalía detectada")
 
+    def test_la_foto_del_panel_se_puede_acercar(self):
+        imagen = Imagen.objects.get(vuelo=self.actual, num_disparo=1)
+        ResultadoHilera.objects.filter(vuelo=self.actual, hilera__numero=1).update(imagen_ref=imagen)
+        panel = self.client.get(reverse("interfaz:zonas"),
+                                {"zona": "A-1", "hilera": 1, "fecha": "2026-10-12", "parcial": 1})
+        self.assertContains(panel, f'data-zoom data-original="/imagenes/{imagen.pk}/original/"')
+        self.assertContains(panel, 'aria-label="Acercar"')
+        # Se puede ampliar a pantalla completa, sin recortes (con la proporción de la foto).
+        self.assertContains(panel, 'data-zoom-accion="expandir"')
+        self.assertContains(panel, 'data-zoom-accion="cerrar"')
+        self.assertContains(panel, 'style="--aspecto:1.3333"')
+        self.assertContains(self.client.get(reverse("interfaz:zonas")), "interfaz/js/zoom.js")
+
     def test_hilera_sin_fotos_en_el_vuelo(self):
         panel = self.client.get(reverse("interfaz:zonas"),
                                 {"zona": "A-1", "hilera": 4, "fecha": "2026-10-12", "parcial": 1})

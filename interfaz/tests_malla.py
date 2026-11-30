@@ -206,6 +206,7 @@ class ZoomFotoTests(BaseMalla):
         self.assertContains(respuesta, f'data-zoom data-original="/imagenes/{self.imagen.pk}/original/"')
         self.assertContains(respuesta, 'aria-label="Acercar"')
         self.assertContains(respuesta, "interfaz/js/zoom.js")
+        self.assertNotContains(respuesta, 'data-zoom-accion="expandir"')  # en la malla se dibujan roturas
 
     def test_entrega_la_original_solo_si_esta_dentro_de_media(self):
         with tempfile.TemporaryDirectory() as media, override_settings(MEDIA_ROOT=media):

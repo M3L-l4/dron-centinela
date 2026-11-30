@@ -140,7 +140,8 @@ def _foto(foto, hilera=None):
     """Agrega a la foto la geometría de las etiquetas y su descripción."""
     # Las etiquetas se dibujan a la escala de una foto de 312 de ancho, para
     # que se vean del mismo tamaño aunque el fondo tenga otro viewBox.
-    escala = int(foto["viewbox"].split()[2]) / 312
+    _, _, ancho, alto = (float(v) for v in foto["viewbox"].split())
+    escala = ancho / 312
     detecciones = []
     for d in foto["detecciones"]:
         # La etiqueta va sobre el recuadro; si no cabe arriba, va dentro.
@@ -161,6 +162,7 @@ def _foto(foto, hilera=None):
     return {
         **foto,
         "detecciones": detecciones,
+        "aspecto": f"{ancho / alto:.4f}",  # para ampliarla sin recortes (zoom.js)
         "descripcion": f"Fotografía cenital de hojas de tomate {marcadas}",
         "leyenda": (f"Imagen RGB · Hilera {hilera}" if foto.get("url") or foto.get("fondo")
                     else f"Sin imagen RGB · Hilera {hilera}") if hilera else "",

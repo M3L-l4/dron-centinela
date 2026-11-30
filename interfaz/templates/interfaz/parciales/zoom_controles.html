@@ -1,0 +1,10 @@
+{% comment %}Botones de zoom de una foto (ver zoom.js). expandible=True agrega el botón para ver la foto en pantalla
+completa y el de cerrarla.{% endcomment %}
+  <div class="ct-zoom" role="group" aria-label="Acercar o alejar la foto">
+    <button type="button" class="ct-zoom-btn" data-zoom-accion="menos" aria-label="Alejar" title="Alejar"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button>
+    <span class="ct-zoom-nivel" aria-live="polite">100 %</span>
+    <button type="button" class="ct-zoom-btn" data-zoom-accion="mas" aria-label="Acercar" title="Acercar"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg></button>
+    <button type="button" class="ct-zoom-btn" data-zoom-accion="completa" aria-label="Volver a ver la foto completa" title="Volver a ver la foto completa" hidden><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/></svg></button>
+    {% if expandible %}<button type="button" class="ct-zoom-btn" data-zoom-accion="expandir" aria-label="Ampliar la foto a pantalla completa" title="Ampliar la foto"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 9V4.5H9M15 4.5h4.5V9M19.5 15v4.5H15M9 19.5H4.5V15"/></svg></button>{% endif %}
+  </div>
+  {% if expandible %}<button type="button" class="ct-photo-cerrar" data-zoom-accion="cerrar" aria-label="Cerrar la foto ampliada" title="Cerrar (Esc)" hidden><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>{% endif %}

@@ -5,10 +5,5 @@ o con los botones; al acercar se carga la foto original en resolución completa.
   <svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">{% for d in foto.danos %}<rect class="ct-dano-halo" x="{{ d.x }}" y="{{ d.y }}" width="{{ d.w }}" height="{{ d.h }}"/><rect class="ct-dano ct-dano--{{ d.tono }}{% if d.pendiente %} ct-dano--pend{% endif %}" x="{{ d.x }}" y="{{ d.y }}" width="{{ d.w }}" height="{{ d.h }}"/>{% endfor %}{% if dibujable %}<rect class="ct-dano ct-dano--nuevo" id="rect-nuevo" x="0" y="0" width="0" height="0" visibility="hidden"/>{% endif %}</svg>
   {% for d in foto.danos %}<span class="ct-dano-tag ct-dano-tag--{{ d.tono }}" style="left:{{ d.izq }}%;top:{{ d.arriba }}%">{{ d.obj.get_severidad_display }}{% if d.pendiente %} · pendiente{% endif %}</span>{% endfor %}
   </div>
-  <div class="ct-zoom" role="group" aria-label="Acercar o alejar la foto">
-    <button type="button" class="ct-zoom-btn" data-zoom-accion="menos" aria-label="Alejar" title="Alejar"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button>
-    <span class="ct-zoom-nivel" aria-live="polite">100 %</span>
-    <button type="button" class="ct-zoom-btn" data-zoom-accion="mas" aria-label="Acercar" title="Acercar"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg></button>
-    <button type="button" class="ct-zoom-btn" data-zoom-accion="completa" aria-label="Ver la foto completa" title="Ver la foto completa" hidden><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 9V4.5H9M15 4.5h4.5V9M19.5 15v4.5H15M9 19.5H4.5V15"/></svg></button>
-  </div>
+  {% include "interfaz/parciales/zoom_controles.html" %}
 </div>{% elif foto %}<div class="ct-visor ct-visor--vacio"><p class="ct-caption">La foto no tiene miniatura. Reprocesa el vuelo para generarla.</p></div>{% else %}<div class="ct-visor ct-visor--vacio"><p class="ct-caption">{{ vacio|default:"Sin fotografía." }}</p></div>{% endif %}

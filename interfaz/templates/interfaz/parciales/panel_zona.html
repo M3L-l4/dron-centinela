@@ -5,7 +5,7 @@
   {% include "interfaz/parciales/badge.html" with nivel=hilera_sel.nivel %}
 </div>
 <p class="ct-muted mb-3">Zona {{ zona.codigo }} · {{ zona.tramo }}</p>
-{% if hilera_sel.foto.url or hilera_sel.foto.fondo %}{% include "interfaz/parciales/foto.html" with foto=hilera_sel.foto clase="ct-photo--panel" etiquetas=True leyenda=True %}{% endif %}
+{% if hilera_sel.foto.url or hilera_sel.foto.fondo %}{% include "interfaz/parciales/foto.html" with foto=hilera_sel.foto clase="ct-photo--panel" etiquetas=True leyenda=True zoom=True %}{% endif %}
 <p class="ct-section-label" style="margin:{% if hilera_sel.foto.url or hilera_sel.foto.fondo %}var(--space-4){% else %}0{% endif %} 0 var(--space-2)">Qué se vio</p>
 <ul class="ct-hallazgos">{% for f in hilera_sel.frases %}<li>{{ f }}</li>{% endfor %}</ul>
 <dl class="mt-3">
@@ -27,7 +27,7 @@
   {% include "interfaz/parciales/badge.html" with nivel=zona.nivel %}
 </div>
 <p class="ct-muted mb-3">Hileras {{ zona.primera }} a {{ zona.ultima }} · {{ zona.tramo }}</p>
-{% include "interfaz/parciales/foto.html" with foto=zona.foto clase="ct-photo--panel" etiquetas=True leyenda=True %}
+{% include "interfaz/parciales/foto.html" with foto=zona.foto clase="ct-photo--panel" etiquetas=True leyenda=True zoom=True %}
 <dl class="mt-3">
   <div class="ct-dl-row"><dt>Última captura</dt><dd>{{ zona.ultima_captura|date:"d/M"|default:"—" }}</dd></div>
   <div class="ct-dl-row"><dt>Nivel de daño foliar</dt><dd>{% if zona.metricas.dano_foliar is not None %}{{ zona.metricas.dano_foliar }}%{% else %}—{% endif %}</dd></div>

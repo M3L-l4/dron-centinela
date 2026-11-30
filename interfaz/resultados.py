@@ -13,6 +13,7 @@ from collections import defaultdict
 
 from django.conf import settings
 from django.db.models import Count, Q
+from django.urls import reverse
 
 from procesamiento.texto import decimal
 
@@ -59,6 +60,7 @@ def _foto(resultado):
     foto = {"viewbox": f"0 0 {ANCHO_FOTO} {ALTO_FOTO}", "hilera": resultado.hilera.numero, "detecciones": []}
     if imagen and imagen.ruta_miniatura:
         foto["url"] = settings.MEDIA_URL + imagen.ruta_miniatura
+        foto["original"] = reverse("interfaz:imagen_original", args=[imagen.pk])
     for region in lenguaje.manchas_visibles(resultado):
         foto["detecciones"].append({
             "x": round(region["x"] * ANCHO_FOTO, 1), "y": round(region["y"] * ALTO_FOTO, 1),
