@@ -635,6 +635,7 @@ a.ct-chip--sel:hover{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--select)
 .ct-reporte-meta dt{font-weight:500;opacity:.78}
 .ct-reporte-meta dd{font-weight:700}
 .ct-reporte-resumen{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;padding:18px 22px 0}
+.ct-reporte-resumen--4{grid-template-columns:repeat(4,minmax(0,1fr))}
 .ct-reporte-dato{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid var(--border);border-top-width:3px;border-radius:var(--radius-sm);background:var(--surface-alt)}
 .ct-reporte-dato > span{font:var(--text-caption);color:var(--ink-muted)}
 .ct-reporte-dato b{font:700 21px/1.2 var(--font-sans);font-variant-numeric:tabular-nums}
@@ -785,6 +786,11 @@ td.ct-col-ubicacion{white-space:nowrap!important}
 .ct-kpi-icon--neutro{background:var(--surface-sunken);color:var(--ink-muted)}
 .ct-kpi-icon .ct-icon{width:18px;height:18px}
 .ct-vacio--ok .ct-icon{color:var(--status-ok)}
+.ct-reporte-nada{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:40px 24px;margin:20px 22px 4px;border-radius:var(--radius-sm);background:var(--surface-alt);break-inside:avoid}
+.ct-reporte-nada-icono{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:var(--status-ok-soft);color:var(--status-ok-ink);margin-bottom:6px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.ct-reporte-nada-icono .ct-icon{width:28px;height:28px}
+.ct-reporte-nada-titulo{margin:0;font-size:18px;font-weight:700}
+.ct-reporte-nada-texto{margin:0;max-width:46ch;color:var(--ink-muted)}
 .ct-resumen-vacio{flex-direction:row;align-items:center;gap:16px}
 .ct-resumen-vacio-icono{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:12px;background:var(--surface-sunken);color:var(--ink-muted)}
 .ct-resumen-vacio-icono .ct-icon{width:22px;height:22px}
@@ -886,6 +892,59 @@ td.ct-col-ubicacion{white-space:nowrap!important}
 .ct-pdf{margin:0;background:#fff}
 .ct-pdf .ct-frame{min-height:0;background:#fff}
 .ct-pdf .ct-reporte{border:0;border-radius:0;box-shadow:none}
+/* Reportes en tarjetas por prioridad (qué revisar hoy, qué reparar en la malla) ----------------- */
+.ct-volver-reportes{margin-bottom:calc(-1 * var(--space-2))}
+.ct-filtros--auto .ct-filtros-aplicar{display:none}
+.ct-reporte--cargando{opacity:.55;transition:opacity .15s;pointer-events:none}
+.ct-eyebrow-icono{display:inline-grid}
+.ct-reporte-resumen--3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ct-reporte-dato--leve{border-top-color:color-mix(in srgb,var(--status-warn-fill) 45%,var(--surface))}
+.ct-reporte-dato b small{font-weight:500}
+.ct-grupo{display:flex;flex-direction:column;gap:2px;margin-bottom:12px;padding-left:12px;border-left:4px solid var(--border-strong)}
+.ct-grupo--danger{border-left-color:var(--status-danger)}
+.ct-grupo--warn{border-left-color:var(--status-warn-fill)}
+.ct-grupo--leve{border-left-color:color-mix(in srgb,var(--status-warn-fill) 45%,var(--surface))}
+.ct-grupo-titulo{display:flex;align-items:center;gap:8px;margin:0;font:700 17px/1.3 var(--font-sans)}
+.ct-grupo-punto{display:none}
+.ct-grupo-texto{margin:0;font-size:13.5px;color:var(--ink-muted)}
+.ct-items{display:flex;flex-direction:column;gap:10px;margin:0;padding:0;list-style:none}
+.ct-item{display:grid;grid-template-columns:150px minmax(0,1fr) 120px;gap:18px;align-items:start;padding:14px;border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface)}
+.ct-item-foto .ct-reporte-foto,.ct-item-foto .ct-reporte-sinfoto{width:150px;height:100px}
+.ct-item-foto .ct-reporte-malla-foto{width:150px}
+.ct-item-titulo{margin:0 0 8px;font:700 16px/1.3 var(--font-sans)}
+.ct-item-titulo small{margin-left:6px;font:500 12.5px/1 var(--font-sans);color:var(--ink-muted)}
+.ct-item-datos{display:flex;flex-direction:column;gap:6px;margin:0}
+.ct-item-datos > div{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px;font-size:13.5px;line-height:19px}
+.ct-item-datos dt{font-weight:500;color:var(--ink-muted)}
+.ct-item-datos dd{margin:0;color:var(--ink)}
+.ct-item-linea{display:block}
+.ct-item-accion dd{font-weight:700}
+.ct-item--danger .ct-item-accion dd{color:var(--status-danger-ink)}
+.ct-item--warn .ct-item-accion dd{color:var(--status-warn-ink)}
+.ct-item-check{display:flex;flex-direction:column;align-items:center;gap:4px;padding-top:4px;text-align:center}
+.ct-item-check small{font-size:11.5px;line-height:14px;color:var(--ink-muted)}
+.ct-item-check .ct-reparado-form{margin-top:8px}
+.ct-donde{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.ct-donde li{display:flex;align-items:baseline;gap:8px;padding:8px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface-alt);font-size:13.5px}
+.ct-donde span{font-size:12px;color:var(--ink-muted)}
+.ct-donde em{font-style:normal;font-weight:700}
+@media screen and (max-width:719px){
+  .ct-item{grid-template-columns:minmax(0,1fr);gap:12px}
+  .ct-item-foto .ct-reporte-foto,.ct-item-foto .ct-reporte-sinfoto,.ct-item-foto .ct-reporte-malla-foto{width:100%;height:auto;aspect-ratio:3/2}
+  .ct-item-datos > div{grid-template-columns:minmax(0,1fr);gap:0}
+  .ct-item-check{flex-direction:row;justify-content:flex-start;gap:8px}
+  .ct-item-check .ct-reparado-form{margin:0 0 0 auto}
+  .ct-reporte-resumen--3{grid-template-columns:minmax(0,1fr)}
+}
+@media print{
+  .ct-item,.ct-grupo,.ct-donde li{break-inside:avoid}
+  .ct-grupo{break-after:avoid}
+  .ct-item{grid-template-columns:130px minmax(0,1fr) 84px;gap:12px;padding:10px}
+  .ct-item-foto .ct-reporte-foto,.ct-item-foto .ct-reporte-sinfoto{width:130px;height:86px}
+  .ct-item-foto .ct-reporte-malla-foto{width:130px}
+  .ct-grupo,.ct-item,.ct-reporte-dato,.ct-donde li{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+
 @media print{
   .ct-reporte-encabezado,.ct-reporte-dato,.ct-badge,.ct-photo,.ct-pill,.ct-table th{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .ct-reporte-encabezado,.ct-reporte-resumen,.ct-reporte-dato,.ct-tabla-reporte tr,.ct-reporte-nota{break-inside:avoid}

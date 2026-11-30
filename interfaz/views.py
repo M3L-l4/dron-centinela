@@ -511,8 +511,8 @@ def _grafico_historial(historial):
 
 
 def reportes(request):
-    """Entrada a la pestaña Reportes: los botones de los reportes detallados y un resumen del estado del cultivo
-    (con el gráfico del historial en Chart.js) y de la malla."""
+    """Entrada a la pestaña Reportes: el estado del cultivo (con el gráfico del historial en Chart.js) y de la malla,
+    cada uno con su botón al reporte completo (qué revisar hoy, qué reparar en la malla)."""
     datos = _datos()
     historial = datos["historial"]
     return render(request, "interfaz/reportes.html", {

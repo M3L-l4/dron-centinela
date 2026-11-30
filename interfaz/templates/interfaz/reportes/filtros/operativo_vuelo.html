@@ -7,8 +7,4 @@
     <legend class="ct-label">{{ form.niveles.label }}</legend>
     <div class="ct-checks" data-grupo-todos>{% for c in form.niveles %}<label class="ct-check" for="{{ c.id_for_label }}">{{ c.tag }}<span>{{ c.choice_label }}</span></label>{% endfor %}</div>
   </fieldset>
-  <div class="ct-field">
-    <span class="ct-label">Otras</span>
-    <label class="ct-check" for="{{ form.sin_clasificar.id_for_label }}">{{ form.sin_clasificar }}<span>{{ form.sin_clasificar.label }}</span></label>
-  </div>
 </div>

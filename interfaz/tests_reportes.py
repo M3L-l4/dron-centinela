@@ -10,7 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from . import reportes as rep
-from .models import DanoMalla
+from .models import DanoMalla, ResultadoHilera
 from .servicios import pdf
 from .tests import cargar_demo
 from .tests_interfaz import JornadaFicticia
@@ -51,20 +51,31 @@ class OperativoVueloTests(JornadaFicticia):
     def datos(self, **filtros):
         return rep.contexto(rep.REPORTES["operativo-vuelo"], filtros)["reporte"]
 
-    def test_por_defecto_el_ultimo_vuelo_con_todos_los_niveles_sin_las_sin_clasificar(self):
+    def test_por_defecto_el_ultimo_vuelo_solo_con_las_hileras_con_anomalias(self):
         reporte = self.client.get(self.url).context["reporte"]
         self.assertEqual(reporte["subtitulo"], "Vuelo del 12 oct 2026")
-        self.assertEqual([f["nivel"] for f in reporte["filas"]], ["danger", "warn", "ok"])
-        self.assertEqual((reporte["incluidas"], reporte["total"]), (3, 4))
+        self.assertEqual([f["nivel"] for f in reporte["filas"]], ["danger", "warn"])
+        self.assertEqual((reporte["anomalias"], reporte["analizadas"], reporte["total"]), (2, 3, 4))
         self.assertEqual(reporte["conteo"], {"danger": 1, "warn": 1, "ok": 1, "sin": 1})
-        self.assertEqual(reporte["filtro_texto"], "Todos los niveles")
+        self.assertEqual(reporte["filtro_texto"], "Revisar hoy y revisar pronto")
+        self.assertEqual([(g["titulo"], len(g["filas"])) for g in reporte["grupos"]],
+                         [("Revisar hoy", 1), ("Revisar pronto", 1)])
 
-    def test_filtra_por_nivel_y_agrega_las_sin_clasificar(self):
-        reporte = self.datos(fecha="2026-10-12", niveles=["danger"], sin_clasificar="on")
-        self.assertEqual([f["nivel"] for f in reporte["filas"]], ["danger", "sin"])
-        self.assertEqual(reporte["filas"][1]["explicacion"]["observaciones"],
-                         ["No hubo fotos suficientes para analizar esta hilera."])
-        self.assertEqual(reporte["filtro_texto"], "Acción inmediata · incluye las que no se pudieron analizar")
+    def test_filtra_por_nivel(self):
+        reporte = self.datos(fecha="2026-10-12", niveles=["danger"])
+        self.assertEqual([f["nivel"] for f in reporte["filas"]], ["danger"])
+        self.assertEqual(reporte["filtro_texto"], "Revisar hoy")
+        # Las normales y las sin analizar nunca se listan, aunque se pidan.
+        reporte = self.datos(fecha="2026-10-12", niveles=["todos"], sin_clasificar="on")
+        self.assertEqual([f["nivel"] for f in reporte["filas"]], ["danger", "warn"])
+
+    def test_sin_anomalias_no_hay_nada_que_revisar(self):
+        ResultadoHilera.objects.filter(vuelo=self.vuelo_a1, nivel__in=["ROJO", "AMARILLO"]).update(nivel="VERDE")
+        respuesta = self.client.get(self.url)
+        self.assertEqual(respuesta.context["reporte"]["filas"], [])
+        self.assertContains(respuesta, "Nada que revisar")
+        self.assertContains(respuesta, "Algunas hileras no se pudieron analizar")
+        self.assertNotContains(respuesta, "Hileras a revisar en terreno")
 
     def test_explica_cada_hilera_en_palabras_simples_sin_siglas(self):
         reporte = self.datos(fecha="2026-10-12", niveles=["todos"])
@@ -72,14 +83,16 @@ class OperativoVueloTests(JornadaFicticia):
         self.assertEqual(urgente["observaciones"], ["Las hojas están menos verdes que en el resto de las hileras."])
         self.assertEqual(urgente["que_hacer"], "Revisar hoy en terreno.")
         html = self.client.get(self.url).content.decode()
-        self.assertIn("Qué se vio y qué hacer", html)
+        self.assertIn("Qué se vio", html)
+        self.assertIn("Qué hacer", html)
+        self.assertNotIn("NDVI", html)
         self.assertIn("¿Cómo leer este reporte?", html)
         self.assertNotIn("z robusto", html)
 
-    def test_todos_o_ningun_nivel_marcado_son_los_tres(self):
+    def test_todos_o_ningun_nivel_marcado_son_las_dos_anomalias(self):
         for niveles in (["todos"], [], ["todos", "warn"]):
             with self.subTest(niveles):
-                self.assertEqual(len(self.datos(fecha="2026-10-12", niveles=niveles)["filas"]), 3)
+                self.assertEqual(len(self.datos(fecha="2026-10-12", niveles=niveles)["filas"]), 2)
 
     def test_otro_vuelo(self):
         reporte = self.datos(fecha="2026-10-05", niveles=["todos"])
@@ -90,12 +103,18 @@ class OperativoVueloTests(JornadaFicticia):
         self.assertIsNone(respuesta.context["reporte"])
         self.assertContains(respuesta, "Revisa los filtros")
 
-    def test_pantalla_con_pestanas_casillas_y_enlace_al_pdf_con_los_mismos_filtros(self):
+    def test_pantalla_con_casillas_y_enlace_al_pdf_con_los_mismos_filtros(self):
         respuesta = self.client.get(self.url, {"fecha": "2026-10-12", "niveles": ["danger", "warn"]})
-        self.assertRegex(respuesta.content.decode(), r'class="ct-boton" href="/reportes/operativo-vuelo/"[^>]*aria-current')
+        self.assertContains(respuesta, '<h1 class="ct-page-title">Qué revisar hoy</h1>')
+        self.assertContains(respuesta, 'href="/reportes/">')  # volver a Reportes
         self.assertContains(respuesta, 'href="/reportes/operativo-vuelo/pdf/?fecha=2026-10-12&amp;niveles=danger&amp;niveles=warn"')
         self.assertContains(respuesta, 'class="ct-casilla"', count=2)
         self.assertContains(respuesta, "Revisado en terreno")
+
+    def test_los_filtros_se_aplican_solos(self):
+        self.assertContains(self.client.get(self.url), "data-aplicar-solo")
+        # En los ocultos (como la comparación que se abre desde Zonas) se sigue usando el botón Aplicar.
+        self.assertNotContains(self.client.get(reverse("interfaz:reporte", args=["seguimiento"])), "data-aplicar-solo")
 
     def test_pdf_usa_la_misma_plantilla_sin_la_interfaz(self):
         with mock.patch("interfaz.views.html_a_pdf", return_value=PDF_FALSO) as convertir:
@@ -106,12 +125,12 @@ class OperativoVueloTests(JornadaFicticia):
         self.assertEqual(respuesta.content, PDF_FALSO)
         html = convertir.call_args.args[0]
         self.assertIn('class="ct-reporte"', html)
-        self.assertIn("Acción inmediata", html)
+        self.assertIn("Revisar hoy", html)
         self.assertEqual(html.count('class="ct-casilla"'), 1)
         self.assertNotIn('class="ct-header"', html)
         self.assertNotIn('id="filtros-reporte"', html)
         self.assertIn(".ct-reporte-encabezado{", html)  # el CSS va incrustado
-        self.assertEqual(convertir.call_args.kwargs["titulo"], "Reporte operativo de vuelo")
+        self.assertEqual(convertir.call_args.kwargs["titulo"], "Qué revisar hoy en el cultivo")
 
     def test_sin_playwright_vuelve_a_la_pantalla_con_el_aviso(self):
         error = pdf.PdfNoDisponible("Falta el navegador que genera los PDF.")
@@ -334,11 +353,19 @@ class OperativoMallaTests(BaseMalla):
     def ids(self, reporte):
         return [f["id"] for f in reporte["filas"]]
 
-    def test_por_defecto_el_ultimo_vuelo_con_confirmadas_y_pendientes_de_la_mas_grave_a_la_mas_leve(self):
+    def test_por_defecto_todo_lo_sin_reparar_de_la_mas_grave_a_la_mas_leve(self):
         reporte = self.client.get(self.url).context["reporte"]
+        self.assertEqual(reporte["subtitulo"], "Roturas sin reparar de todos los vuelos exteriores")
+        self.assertTrue(reporte["acumulado"])
+        self.assertEqual(self.ids(reporte), [self.grave.pk, self.vieja.pk, self.pendiente.pk, self.leve.pk])
+        self.assertEqual(reporte["conteo"], {"Grave": 1, "Moderada": 2, "Leve": 1})
+        self.assertEqual([(g["titulo"], len(g["filas"])) for g in reporte["grupos"]],
+                         [("Roturas graves", 1), ("Roturas moderadas", 2), ("Roturas leves", 1)])
+
+    def test_un_vuelo_exterior(self):
+        reporte = self.datos(alcance=FECHA_MALLA.isoformat(), gravedad=["todos"], estado="todas")
         self.assertEqual(reporte["subtitulo"], "Vuelo exterior del 10 nov 2026")
         self.assertEqual(self.ids(reporte), [self.grave.pk, self.pendiente.pk, self.leve.pk])
-        self.assertEqual(reporte["conteo"], {"Grave": 1, "Moderada": 1, "Leve": 1})
         self.assertEqual([(s["codigo"], s["total"]) for s in reporte["sectores"]], [("TECHO-3", 2), ("LATERAL-N", 1)])
 
     def test_solo_confirmadas_y_por_gravedad(self):
@@ -353,12 +380,22 @@ class OperativoMallaTests(BaseMalla):
         self.assertTrue(reporte["acumulado"])
         self.assertEqual(reporte["archivo"], "pendientes")
 
-    def test_en_un_vuelo_las_reparadas_quedan_al_final_marcadas(self):
+    def test_en_un_vuelo_las_reparadas_no_se_listan(self):
         DanoMalla.objects.filter(pk=self.grave.pk).update(reparado_en=timezone.now())
         reporte = self.datos(alcance=FECHA_MALLA.isoformat(), gravedad=["todos"], estado="todas")
-        self.assertEqual(self.ids(reporte)[-1], self.grave.pk)
+        self.assertNotIn(self.grave.pk, self.ids(reporte))
         self.assertEqual((reporte["por_reparar"], reporte["reparadas"]), (2, 1))
         self.assertEqual(reporte["conteo"]["Grave"], 0)
+
+    def test_sin_roturas_por_reparar_no_hay_nada_que_reparar(self):
+        DanoMalla.objects.update(reparado_en=timezone.now())
+        respuesta = self.client.get(self.url, {"alcance": FECHA_MALLA.isoformat(), "estado": "todas"})
+        self.assertEqual(respuesta.context["reporte"]["filas"], [])
+        self.assertContains(respuesta, "Nada que reparar")
+        self.assertNotContains(respuesta, "Roturas a reparar en terreno")
+
+    def test_los_filtros_se_aplican_solos(self):
+        self.assertContains(self.client.get(self.url), "data-aplicar-solo")
 
     def test_marcar_y_desmarcar_reparada_vuelve_al_reporte(self):
         volver = self.url + "?alcance=pendientes&estado=todas"
@@ -378,10 +415,11 @@ class OperativoMallaTests(BaseMalla):
         self.assertRedirects(respuesta, self.url, fetch_redirect_response=False)
 
     def test_botones_solo_en_pantalla_y_recuadro_de_la_rotura_en_el_pdf(self):
-        pantalla = self.client.get(self.url)
+        filtros = {"alcance": FECHA_MALLA.isoformat(), "gravedad": "todos", "estado": "todas"}
+        pantalla = self.client.get(self.url, filtros)
         self.assertContains(pantalla, "Marcar reparada", count=3)
         with mock.patch("interfaz.views.html_a_pdf", return_value=PDF_FALSO) as convertir:
-            respuesta = self.client.get(reverse("interfaz:reporte_pdf", args=["operativo-malla"]))
+            respuesta = self.client.get(reverse("interfaz:reporte_pdf", args=["operativo-malla"]), filtros)
         self.assertEqual(respuesta["Content-Disposition"],
                          'attachment; filename="reporte-operativo-malla-2026-11-10.pdf"')
         html = convertir.call_args.args[0]
@@ -474,15 +512,20 @@ class ReportesGeneralTests(JornadaFicticia):
         self.assertIsNone(respuesta.context["resumen"]["malla"])
         self.assertContains(respuesta, "Todavía no hay vuelos exteriores procesados")
         self.assertContains(respuesta, '<canvas id="grafico-historial"')
+        # Solo dos opciones: qué revisar hoy y qué reparar en la malla.
         grupos = {g["clave"]: [o["slug"] for o in g["opciones"]] for g in respuesta.context["grupos"]}
-        self.assertEqual(grupos, {"cultivo": ["operativo-vuelo", "tendencia", "seguimiento"],
-                                  "malla": ["operativo-malla", "auditoria-malla"]})
-        self.assertNotRegex(respuesta.content.decode(), r'class="ct-boton"[^>]*aria-current')
+        self.assertEqual(grupos, {"cultivo": ["operativo-vuelo"], "malla": ["operativo-malla"]})
+        # El cultivo tiene su botón al reporte completo; la malla no, porque no hay vuelos exteriores.
+        self.assertContains(respuesta, 'href="/reportes/operativo-vuelo/">Ver reporte completo')
+        self.assertNotContains(respuesta, 'href="/reportes/operativo-malla/">Ver reporte completo')
+        self.assertEqual([u["etiqueta"] for u in cultivo["urgentes"]], ["Revisar hoy", "Revisar pronto"])
+        self.assertNotContains(respuesta, "/reportes/tendencia/")
 
-    def test_cada_reporte_tiene_boton_para_volver_al_resumen(self):
+    def test_los_reportes_ocultos_siguen_abriendo_y_vuelven_a_reportes(self):
         respuesta = self.client.get(reverse("interfaz:reporte", args=["tendencia"]))
-        self.assertContains(respuesta, '<a class="ct-boton" href="/reportes/">')
-        self.assertContains(respuesta, 'class="ct-boton" href="/reportes/tendencia/" title=')
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, 'href="/reportes/">')
+        self.assertNotContains(respuesta, 'class="ct-boton"')
 
 
 class IncrustarRecursosTests(TestCase):

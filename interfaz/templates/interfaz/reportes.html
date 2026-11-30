@@ -5,16 +5,11 @@
 <main class="ct-main">
   <header class="ct-topbar">
     <div class="ct-topbar-text">
-      <p class="ct-eyebrow"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7.5L19 8v12.5H7z"/><path d="M14.5 3.5V8H19"/><path d="M10 12.5h6M10 16h6"/><path d="M4.5 7v13.5"/></svg>Auditoría fitosanitaria</p>
+      <p class="ct-eyebrow"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7.5L19 8v12.5H7z"/><path d="M14.5 3.5V8H19"/><path d="M10 12.5h6M10 16h6"/><path d="M4.5 7v13.5"/></svg>Reportes</p>
       <h1 class="ct-page-title">Reportes</h1>
-      <p class="ct-page-sub">Elija un reporte para ver el detalle o descargarlo en PDF. Abajo, cómo están el cultivo y la malla según los últimos vuelos.</p>
+      <p class="ct-page-sub">Cómo están el cultivo y la malla según los últimos vuelos. En cada sección, «Ver reporte completo» muestra qué hay que hacer y permite descargarlo en PDF.</p>
     </div>
   </header>
-
-  <section class="ct-reportes-detalle" aria-labelledby="reportes-detallados">
-    <h2 class="ct-oculto" id="reportes-detallados">Reportes detallados</h2>
-    {% include "interfaz/reportes/_pestanas.html" %}
-  </section>
 
   {% with c=resumen.cultivo %}
   <section class="ct-seccion" aria-labelledby="resumen-cultivo">
@@ -23,12 +18,12 @@
         <h2 class="ct-seccion-titulo" id="resumen-cultivo"><span class="ct-kpi-icon">{% include "interfaz/reportes/_icono_reporte.html" with slug="seguimiento" %}</span>Cultivo</h2>
         {% if c %}<p class="ct-seccion-sub">Último vuelo interior: {{ c.fecha|date:"j \d\e F Y" }} · {{ c.total }} hilera{{ c.total|pluralize }} analizada{{ c.total|pluralize }}</p>{% endif %}
       </div>
-      {% if c %}<a class="ct-link-arrow" href="{% url 'interfaz:reporte' 'operativo-vuelo' %}">Ver qué revisar hoy<svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>{% endif %}
+      {% if c %}<a class="btn btn-primary ct-btn" href="{% url 'interfaz:reporte' 'operativo-vuelo' %}">Ver reporte completo<svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>{% endif %}
     </div>
     {% if c %}
     <div class="ct-seccion-cuerpo ct-seccion-cuerpo--3">
       <section class="ct-card">
-        <div class="ct-card-head"><div><h3 class="ct-card-title">Estado de las hileras</h3><p class="ct-card-sub">Vuelo del {{ c.fecha|date:"j b" }}</p></div>
+        <div class="ct-card-head"><div><h3 class="ct-card-title">Cómo están las hileras</h3><p class="ct-card-sub">Vuelo del {{ c.fecha|date:"j b" }}</p></div>
           {% if c.diferencia is not None %}<span class="ct-delta ct-delta--{% if c.diferencia > 0 %}sube{% elif c.diferencia < 0 %}baja{% else %}igual{% endif %}" title="Hileras con problemas respecto del vuelo del {{ c.anterior|date:'j b' }}">{% if c.diferencia > 0 %}▲ {{ c.diferencia_abs }} más{% elif c.diferencia < 0 %}▼ {{ c.diferencia_abs }} menos{% else %}= igual{% endif %} que el {{ c.anterior|date:"j b" }}</span>{% endif %}
         </div>
         {% include "interfaz/reportes/_dona.html" with d=c.dona unidad="hileras" %}
@@ -38,9 +33,9 @@
         <div class="ct-card-head"><div><h3 class="ct-card-title">Lo más urgente</h3><p class="ct-card-sub">{{ c.problemas }} hilera{{ c.problemas|pluralize }} con problemas</p></div></div>
         {% if c.urgentes %}
         <ul class="ct-resumen-lista">
-          {% for u in c.urgentes %}<li>{% include "interfaz/parciales/badge.html" with nivel=u.nivel %}<div><b>Zona {{ u.zona }} · Hilera {{ u.hilera }}</b><span>{{ u.frase }}</span></div></li>{% endfor %}
+          {% for u in c.urgentes %}<li>{% include "interfaz/parciales/badge.html" with nivel=u.nivel texto=u.etiqueta %}<div><b>Zona {{ u.zona }} · Hilera {{ u.hilera }}</b><span>{{ u.frase }}</span></div></li>{% endfor %}
         </ul>
-        {% if c.mas_urgentes %}<p class="ct-caption">y {{ c.mas_urgentes }} más en el reporte.</p>{% endif %}
+        {% if c.mas_urgentes %}<p class="ct-caption">y {{ c.mas_urgentes }} más en el reporte completo.</p>{% endif %}
         <div class="ct-resumen-causa">
           <span class="ct-resumen-causa-titulo">Causa probable</span>
           <div class="ct-barra-apilada">{% for p in c.tipos %}<span class="ct-seg ct-seg--{{ p.clave }}" style="width:{{ p.ancho }}%" title="{{ p.texto }}: {{ p.n }}"></span>{% endfor %}</div>
@@ -65,23 +60,24 @@
         <h2 class="ct-seccion-titulo" id="resumen-malla"><span class="ct-kpi-icon">{% include "interfaz/reportes/_icono_reporte.html" with slug="auditoria-malla" %}</span>Malla antiáfido</h2>
         {% if m %}<p class="ct-seccion-sub">Último vuelo exterior: {{ m.fecha|date:"j \d\e F Y" }} · {{ m.auditoria.revisados }} de {{ m.auditoria.total }} sectores revisados</p>{% endif %}
       </div>
+      {% if m %}<a class="btn btn-primary ct-btn" href="{% url 'interfaz:reporte' 'operativo-malla' %}">Ver reporte completo<svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>{% endif %}
     </div>
     {% if m %}
     <div class="ct-seccion-cuerpo ct-seccion-cuerpo--1-2">
       <section class="ct-card">
-        <div class="ct-card-head"><div><h3 class="ct-card-title">Estado de los sectores</h3><p class="ct-card-sub">Vuelo del {{ m.fecha|date:"j b" }}</p></div></div>
+        <div class="ct-card-head"><div><h3 class="ct-card-title">Cómo están los sectores</h3><p class="ct-card-sub">Vuelo del {{ m.fecha|date:"j b" }}</p></div></div>
         {% include "interfaz/reportes/_dona.html" with d=m.dona unidad="sectores" %}
       </section>
     <section class="ct-card">
       <div class="ct-card-head">
-        <div><h3 class="ct-card-title">Roturas por reparar</h3><p class="ct-card-sub">De todos los vuelos exteriores, por sector y gravedad</p></div>
+        <div><h3 class="ct-card-title">Dónde están las roturas sin reparar</h3><p class="ct-card-sub">Por sector y gravedad, de todos los vuelos exteriores</p></div>
         <span class="ct-resumen-total"><b>{{ m.por_reparar }}</b> rotura{{ m.por_reparar|pluralize }}</span>
       </div>
       {% if m.sectores %}
       <div class="ct-barra-apilada ct-barra-apilada--grande">{% for p in m.gravedad %}<span class="ct-seg ct-seg--{{ p.clave }}" style="width:{{ p.ancho }}%" title="{{ p.texto }}: {{ p.n }}">{{ p.n }}</span>{% endfor %}</div>
       <p class="ct-barras-leyenda"><span class="ct-leyenda ct-leyenda--danger">Grave · <b>{{ m.conteo_reparar.Grave }}</b></span><span class="ct-leyenda ct-leyenda--warn">Moderada · <b>{{ m.conteo_reparar.Moderada }}</b></span><span class="ct-leyenda ct-leyenda--leve">Leve · <b>{{ m.conteo_reparar.Leve }}</b></span></p>
       <ul class="ct-sectores-barras">
-        {% for x in m.sectores %}<li><span class="ct-sectores-barras-nombre"><b>{{ x.codigo }}</b><small>{{ x.descripcion }}</small></span><span class="ct-sectores-barras-pista"><span class="ct-barra-apilada" style="width:{{ x.ancho }}%">{% for p in x.partes %}<span class="ct-seg ct-seg--{{ p.clave }}" style="width:{{ p.ancho }}%" title="{{ p.texto }}: {{ p.n }}"></span>{% endfor %}</span></span><b class="ct-sectores-barras-n">{{ x.total }}</b></li>{% endfor %}
+        {% for x in m.sectores %}<li><span class="ct-sectores-barras-nombre"><b>{{ x.descripcion }}</b><small>{{ x.codigo }}</small></span><span class="ct-sectores-barras-pista"><span class="ct-barra-apilada" style="width:{{ x.ancho }}%">{% for p in x.partes %}<span class="ct-seg ct-seg--{{ p.clave }}" style="width:{{ p.ancho }}%" title="{{ p.texto }}: {{ p.n }}"></span>{% endfor %}</span></span><b class="ct-sectores-barras-n">{{ x.total }}</b></li>{% endfor %}
       </ul>
       {% else %}
       <div class="ct-vacio ct-vacio--ok"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m8 12.2 2.8 2.8 5.2-5.6"/></svg><p class="ct-caption">No hay roturas pendientes de reparar.</p></div>

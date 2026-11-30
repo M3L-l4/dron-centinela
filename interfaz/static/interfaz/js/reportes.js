@@ -47,7 +47,7 @@
       labels: datos.etiquetas,
       datasets: [
         {
-          label: "Observación",
+          label: "Revisar pronto",
           data: datos.observacion,
           backgroundColor: token("--status-warn-fill"),
           borderColor: token("--status-warn"),
@@ -56,7 +56,7 @@
           borderSkipped: "start"
         },
         {
-          label: "Acción inmediata",
+          label: "Revisar hoy",
           data: datos.accion,
           backgroundColor: token("--status-danger"),
           borderColor: token("--status-danger"),

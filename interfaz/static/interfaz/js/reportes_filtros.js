@@ -24,3 +24,21 @@
     actualizar();
   });
 })();
+
+/* Los filtros de "Qué revisar hoy" y "Qué reparar en la malla" se aplican solos al cambiarlos (sin el botón
+   Aplicar, que queda para cuando no hay JavaScript). Espera un momento por si se marcan varias casillas
+   seguidas, y atenúa el reporte mientras carga el nuevo. */
+(function () {
+  var form = document.querySelector("form[data-aplicar-solo]");
+  if (!form) return;
+  form.classList.add("ct-filtros--auto");
+  var espera;
+  form.addEventListener("change", function () {
+    clearTimeout(espera);
+    espera = setTimeout(function () {
+      var reporte = document.querySelector(".ct-reporte");
+      if (reporte) { reporte.classList.add("ct-reporte--cargando"); reporte.setAttribute("aria-busy", "true"); }
+      if (form.requestSubmit) form.requestSubmit(); else form.submit();
+    }, 400);
+  });
+})();

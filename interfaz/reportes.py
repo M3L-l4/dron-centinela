@@ -36,6 +36,7 @@ class TipoReporte:
     grupo: str           # "cultivo" o "malla"
     formulario: type
     datos: Callable
+    visible: bool = True  # si aparece como opción en la pestaña Reportes (los ocultos se abren desde otras pestañas)
 
     @property
     def plantilla(self):
@@ -84,13 +85,20 @@ class FiltrosNivel(FiltrosReporte):
         return elegidos
 
 
-class FiltrosOperativoVuelo(FiltrosNivel):
+NIVELES_ANOMALIA = [("todos", "Todas"), ("danger", "Revisar hoy"), ("warn", "Revisar pronto")]
+NIVELES_ANOMALIA_REALES = ("danger", "warn")
+
+
+class FiltrosOperativoVuelo(FiltrosReporte):
+    """Qué revisar hoy: solo las hileras con una anomalía (observación o acción inmediata)."""
+
     fecha = forms.ChoiceField(label="Vuelo", widget=forms.Select(attrs={"class": "form-select"}))
+    niveles = forms.MultipleChoiceField(label="Mostrar", choices=NIVELES_ANOMALIA, required=False,
+                                        widget=forms.CheckboxSelectMultiple)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["fecha"].choices = _opciones_fecha(self.opciones["fechas"])
-        self.order_fields(["fecha", "niveles", "sin_clasificar"])
 
     @classmethod
     def cargar_opciones(cls):
@@ -103,11 +111,16 @@ class FiltrosOperativoVuelo(FiltrosNivel):
     @staticmethod
     def iniciales(opciones):
         fechas = opciones["fechas"]
-        return {"fecha": fechas[0].isoformat() if fechas else "", "niveles": ["todos", *NIVELES_REALES],
-                "sin_clasificar": False}
+        return {"fecha": fechas[0].isoformat() if fechas else "", "niveles": ["todos", *NIVELES_ANOMALIA_REALES]}
 
     def clean_fecha(self):
         return date.fromisoformat(self.cleaned_data["fecha"])
+
+    def clean_niveles(self):
+        elegidos = [n for n in self.cleaned_data["niveles"] if n in NIVELES_ANOMALIA_REALES]
+        if "todos" in self.cleaned_data["niveles"] or not elegidos:
+            return list(NIVELES_ANOMALIA_REALES)
+        return elegidos
 
 
 def texto_niveles(niveles, sin_clasificar):
@@ -117,38 +130,49 @@ def texto_niveles(niveles, sin_clasificar):
     return texto + (" · incluye las que no se pudieron analizar" if sin_clasificar else "")
 
 
+PRIORIDADES_CULTIVO = [
+    {"nivel": "danger", "titulo": "Revisar hoy", "texto": "Se ven claramente peor que el resto: vaya hoy a revisarlas."},
+    {"nivel": "warn", "titulo": "Revisar pronto", "texto": "Muestran algo distinto: revíselas en la próxima ronda."},
+]
+
+
 def operativo_vuelo(filtros):
-    """Hileras de una jornada para revisar en terreno, de la más urgente a la menos."""
-    fecha, niveles, sin_clasificar = filtros["fecha"], filtros["niveles"], filtros["sin_clasificar"]
+    """Hileras de una jornada con una anomalía, para revisar en terreno, de la más urgente a la menos.
+    Las normales y las que no se pudieron analizar no se listan: no hay nada que revisar en ellas."""
+    fecha, niveles = filtros["fecha"], filtros["niveles"]
     todos = resultados.resultados_de(fecha)
     conteo = {n: 0 for n in ("danger", "warn", "ok", "sin")}
     filas = []
     for r in todos:
         nivel = resultados.nivel(r)
         conteo[nivel] += 1
-        if (nivel == "sin" and not sin_clasificar) or (nivel != "sin" and nivel not in niveles):
+        if nivel not in niveles:
             continue
         filas.append({
             "zona": r.hilera.zona.nombre,
             "hilera": r.hilera.numero,
+            "tramo": r.hilera.get_tramo_display().lower(),
             "nivel": nivel,
             "explicacion": lenguaje.explicar(r, nivel),
-            # El motivo técnico queda para quien lo necesite (pestaña Zonas); el reporte usa la explicación.
-            "motivo": resultados.motivo_sin_clasificar(r) if nivel == "sin" else resultados._resumen(r),
             "ndvi": r.ndvi,
             "ndre": r.ndre,
             "foto": resultados._foto(r),
         })
     filas.sort(key=lambda f: (-GRAVEDAD[f["nivel"]], f["zona"], f["hilera"]))
-    incluidas = {n: sum(f["nivel"] == n for f in filas) for n in conteo}
+    nombres = dict(NIVELES_ANOMALIA)
+    grupos_prioridad = [{**g, "filas": [f for f in filas if f["nivel"] == g["nivel"]]} for g in PRIORIDADES_CULTIVO]
     return {
         "subtitulo": f"Vuelo del {formato_fecha(fecha, 'd b Y')}",
-        "filtro_texto": texto_niveles(niveles, sin_clasificar),
+        "filtro_texto": ("Revisar hoy y revisar pronto" if set(niveles) == set(NIVELES_ANOMALIA_REALES)
+                         else nombres[niveles[0]]),
         "filas": filas,
+        "grupos": [g for g in grupos_prioridad if g["filas"]],
         "total": len(todos),
+        "analizadas": len(todos) - conteo["sin"],
+        "anomalias": conteo["danger"] + conteo["warn"],
+        "zonas": len({f["zona"] for f in filas}),
         "incluidas": len(filas),
         "conteo": conteo,
-        "conteo_incluidas": incluidas,
         "archivo": fecha.isoformat(),
     }
 
@@ -278,18 +302,18 @@ GRAVEDADES = [("todos", "Todas"), (DanoMalla.Severidad.GRAVE, "Grave"), (DanoMal
               (DanoMalla.Severidad.LEVE, "Leve")]
 GRAVEDADES_REALES = (DanoMalla.Severidad.GRAVE, DanoMalla.Severidad.MODERADA, DanoMalla.Severidad.LEVE)
 PENDIENTES = "pendientes"
-ESTADOS_MALLA = [("todas", "Confirmadas y pendientes"), ("confirmadas", "Solo confirmadas")]
+ESTADOS_MALLA = [("todas", "Confirmadas y por confirmar"), ("confirmadas", "Solo confirmadas")]
 
 
 class FiltrosOperativoMalla(FiltrosReporte):
-    alcance = forms.ChoiceField(label="Vuelo exterior", widget=forms.Select(attrs={"class": "form-select"}))
+    alcance = forms.ChoiceField(label="Roturas de", widget=forms.Select(attrs={"class": "form-select"}))
     gravedad = forms.MultipleChoiceField(label="Gravedad", choices=GRAVEDADES, required=False,
                                          widget=forms.CheckboxSelectMultiple)
-    estado = forms.ChoiceField(label="Detecciones", choices=ESTADOS_MALLA, initial="todas", widget=forms.RadioSelect)
+    estado = forms.ChoiceField(label="Incluir", choices=ESTADOS_MALLA, initial="todas", widget=forms.RadioSelect)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["alcance"].choices = [(PENDIENTES, "Todos los daños pendientes de reparar"),
+        self.fields["alcance"].choices = [(PENDIENTES, "Todas las roturas sin reparar"),
                                           *_opciones_fecha(self.opciones["fechas"], "Vuelo exterior del")]
 
     @classmethod
@@ -303,8 +327,7 @@ class FiltrosOperativoMalla(FiltrosReporte):
     @staticmethod
     def iniciales(opciones):
         fechas = opciones["fechas"]
-        return {"alcance": fechas[0].isoformat() if fechas else PENDIENTES,
-                "gravedad": ["todos", *GRAVEDADES_REALES], "estado": "todas"}
+        return {"alcance": PENDIENTES, "gravedad": ["todos", *GRAVEDADES_REALES], "estado": "todas"}
 
     def clean_alcance(self):
         alcance = self.cleaned_data["alcance"]
@@ -323,11 +346,18 @@ def _ubicacion_sector(sector):
     return {"tipo": sector.get_tipo_display(), "codigo": sector.codigo, "descripcion": descripcion}
 
 
+PRIORIDADES_MALLA = [
+    {"gravedad": "Grave", "tono": "danger", "titulo": "Roturas graves", "texto": "Repárelas primero: dejan pasar insectos."},
+    {"gravedad": "Moderada", "tono": "warn", "titulo": "Roturas moderadas", "texto": "Repárelas esta semana, antes de que crezcan."},
+    {"gravedad": "Leve", "tono": "leve", "titulo": "Roturas leves", "texto": "Repárelas cuando haya tiempo."},
+]
+
+
 def operativo_malla(filtros):
     """Roturas de la malla para reparar en terreno, de la más grave a la más leve.
 
-    Con un vuelo exterior: sus roturas (las reparadas quedan al final, marcadas). Con "pendientes": las roturas de
-    todos los vuelos exteriores que aún no se marcan como reparadas.
+    Solo lo que falta reparar: con un vuelo exterior, sus roturas aún no reparadas; con "pendientes", las de todos
+    los vuelos exteriores. Las ya reparadas solo se cuentan.
     """
     fecha, gravedades = filtros["alcance"], filtros["gravedad"]
     estados = [DanoMalla.Estado.CONFIRMADO]
@@ -342,9 +372,11 @@ def operativo_malla(filtros):
     else:
         danos = danos.filter(imagen__vuelo__fecha=fecha)
     todos = list(danos)
+    reparadas = sum(d.reparado_en is not None for d in todos)
     filas = []
     for d in todos:
-        if d.severidad not in gravedades:
+        # Qué reparar: lo ya reparado no se lista.
+        if d.severidad not in gravedades or d.reparado_en is not None:
             continue
         foto = rm.foto(d.imagen)
         foto["danos"] = [x for x in foto["danos"] if x["id"] == d.pk]  # solo el recuadro de esta rotura
@@ -359,6 +391,8 @@ def operativo_malla(filtros):
     filas.sort(key=lambda f: (f["reparado_en"] is not None, -f["orden"], f["sector"]["codigo"], f["fecha"], f["id"]))
 
     por_reparar = [f for f in filas if f["reparado_en"] is None]
+    grupos_gravedad = [{**g, "filas": [f for f in por_reparar if f["gravedad"] == g["gravedad"]]}
+                       for g in PRIORIDADES_MALLA]
     sectores = {}
     for f in por_reparar:
         fila = sectores.setdefault(f["sector"]["codigo"], {**f["sector"], "Grave": 0, "Moderada": 0, "Leve": 0,
@@ -372,13 +406,15 @@ def operativo_malla(filtros):
     texto += " · " + dict(ESTADOS_MALLA)[filtros["estado"]].lower()
     return {
         "subtitulo": (f"Vuelo exterior del {formato_fecha(fecha, 'd b Y')}" if fecha
-                      else "Daños pendientes de reparar · todos los vuelos"),
+                      else "Roturas sin reparar de todos los vuelos exteriores"),
         "filtro_texto": texto,
         "acumulado": fecha is None,
         "filas": filas,
+        "grupos": [g for g in grupos_gravedad if g["filas"]],
         "conteo": {g: sum(f["gravedad"] == g for f in por_reparar) for g in ("Grave", "Moderada", "Leve")},
         "por_reparar": len(por_reparar),
-        "reparadas": len(filas) - len(por_reparar),
+        "hay_roturas": len(todos) > reparadas,
+        "reparadas": reparadas,
         "sin_confirmar": sum(not f["confirmada"] for f in por_reparar),
         "sectores": sorted(sectores.values(), key=lambda s: (-s["orden"], s["codigo"])),
         "total_sectores": len(rm.LATERALES) + len(rm.TECHOS),
@@ -686,21 +722,22 @@ def seguimiento(filtros):
 
 
 REPORTES = {t.slug: t for t in [
-    TipoReporte("operativo-vuelo", "Reporte operativo de vuelo", "Qué revisar hoy",
-                "Hileras con problemas en un vuelo, para salir a revisarlas.", "cultivo",
+    TipoReporte("operativo-vuelo", "Qué revisar hoy en el cultivo", "Qué revisar hoy",
+                "Las hileras del cultivo con algún problema, para ir a revisarlas.", "cultivo",
                 FiltrosOperativoVuelo, operativo_vuelo),
+    TipoReporte("operativo-malla", "Qué reparar en la malla", "Qué reparar en la malla",
+                "Las roturas de la malla que falta reparar, de la más grave a la más leve.", "malla",
+                FiltrosOperativoMalla, operativo_malla),
+    # Ocultos en la pestaña Reportes: el seguimiento se abre con "Comparar con vuelo anterior" en Zonas.
     TipoReporte("tendencia", "Reporte de tendencia del cultivo", "Cómo ha ido el cultivo",
                 "Si los problemas suben o bajan en las últimas semanas.", "cultivo",
-                FiltrosTendencia, tendencia),
-    TipoReporte("seguimiento", "Seguimiento post-intervención", "Si mejoró una hilera tratada",
-                "Compara una hilera antes y después de un tratamiento.", "cultivo",
-                FiltrosSeguimiento, seguimiento),
-    TipoReporte("operativo-malla", "Reporte operativo de malla", "Qué reparar en la malla",
-                "Roturas de la malla, de la más grave a la más leve.", "malla",
-                FiltrosOperativoMalla, operativo_malla),
+                FiltrosTendencia, tendencia, visible=False),
+    TipoReporte("seguimiento", "Comparación con el vuelo anterior", "Si mejoró una hilera",
+                "Compara una hilera antes y después, por ejemplo de un tratamiento.", "cultivo",
+                FiltrosSeguimiento, seguimiento, visible=False),
     TipoReporte("auditoria-malla", "Auditoría del estado de la malla", "Estado de toda la malla",
                 "Cada sector de la malla, para dejar constancia de la revisión.", "malla",
-                FiltrosAuditoriaMalla, auditoria_malla),
+                FiltrosAuditoriaMalla, auditoria_malla, visible=False),
 ]}
 
 
@@ -710,8 +747,10 @@ def grupos():
         return {"slug": t.slug, "corto": t.corto, "descripcion": t.descripcion,
                 "url": reverse("interfaz:reporte", args=[t.slug])}
 
-    return [{"clave": clave, "nombre": nombre, "opciones": [opcion(t) for t in REPORTES.values() if t.grupo == clave]}
+    return [{"clave": clave, "nombre": nombre,
+             "opciones": [opcion(t) for t in REPORTES.values() if t.grupo == clave and t.visible]}
             for clave, nombre in (("cultivo", "Cultivo"), ("malla", "Malla antiáfido"))]
+
 
 
 URGENTES_RESUMEN = 3
@@ -765,6 +804,7 @@ def _resumen_cultivo():
                          ("ninguna", lenguaje.PROBLEMA["NINGUNA"],
                           len(urgentes) - causas["DEFICIENCIA"] - causas["ENFERMEDAD"])]),
         "urgentes": [{"zona": r.hilera.zona.nombre, "hilera": r.hilera.numero, "nivel": resultados.nivel(r),
+                      "etiqueta": "Revisar hoy" if resultados.nivel(r) == "danger" else "Revisar pronto",
                       "frase": lenguaje.observaciones(r)[0]} for r in urgentes[:URGENTES_RESUMEN]],
         "mas_urgentes": max(len(urgentes) - URGENTES_RESUMEN, 0),
     }
