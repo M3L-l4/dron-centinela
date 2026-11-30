@@ -1,7 +1,6 @@
 {% load centinela %}<p class="ct-section-label">Inspección focalizada</p>
 {% if hilera_sel %}
-<a class="ct-link-arrow ct-panel-volver" href="?zona={{ zona.codigo }}{% if fecha_param %}&amp;fecha={{ fecha_param }}{% endif %}" data-zona-volver="{{ zona.codigo }}"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5"/><path d="m11 6-6 6 6 6"/></svg>Toda la zona {{ zona.codigo }}</a>
-<div class="ct-panel-head mt-1">
+<div class="ct-panel-head">
   <h2 class="ct-panel-title">Hilera {{ hilera_sel.numero }}</h2>
   {% include "interfaz/parciales/badge.html" with nivel=hilera_sel.nivel %}
 </div>
@@ -22,7 +21,6 @@
   <div class="ct-dl-row"><dt>Calibración</dt><dd>Calibración: {{ hilera_sel.calibracion }}</dd></div>{% endif %}
   {% for a in hilera_sel.advertencias %}<div class="ct-dl-row"><dt>Advertencia</dt><dd>{{ a }}</dd></div>{% endfor %}
 </dl>
-{% if zona.real %}<p class="ct-caption mt-2">Los hallazgos son posibles causas por revisar en terreno, no diagnósticos.</p>{% endif %}
 {% else %}
 <div class="ct-panel-head mt-1">
   <h2 class="ct-panel-title">Zona {{ zona.codigo }}</h2>
@@ -44,10 +42,8 @@
   {% for a in zona.detalle.advertencias %}<div class="ct-dl-row"><dt>Advertencia</dt><dd>{{ a }}</dd></div>{% endfor %}
   {% endif %}
 </dl>
-{% if zona.real %}<p class="ct-caption mt-2">Los hallazgos son posibles causas por revisar en terreno, no diagnósticos.</p>{% endif %}
 {% endif %}
-<p class="ct-section-label" style="margin:var(--space-4) 0 var(--space-1)">Hileras de la zona</p>
-<p class="ct-caption mb-2">Toca una hilera para revisarla por separado.</p>
+<p class="ct-section-label" style="margin:var(--space-4) 0 var(--space-2)">Hileras de la zona</p>
 <div class="ct-chips">
   {% for h in zona.hileras %}<a class="ct-chip{% if h.nivel != 'ok' %} ct-chip--{{ h.nivel }}{% endif %}{% if hilera_sel.numero == h.numero %} ct-chip--sel{% endif %}" href="?zona={{ zona.codigo }}&amp;hilera={{ h.numero }}{% if fecha_param %}&amp;fecha={{ fecha_param }}{% endif %}" data-zona="{{ zona.codigo }}" data-hilera="{{ h.numero }}" aria-label="Hilera {{ h.numero }} · {{ h.nivel|texto_nivel }}" title="Hilera {{ h.numero }} · {{ h.nivel|texto_nivel }}"{% if hilera_sel.numero == h.numero %} aria-current="true"{% endif %}>{{ h.numero }}</a>{% endfor %}
 </div>

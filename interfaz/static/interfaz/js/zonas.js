@@ -56,11 +56,11 @@
     elegir(zona.dataset.zona, barra ? barra.dataset.hilera : null);
   });
 
-  // Dentro del panel: una hilera, o volver a toda la zona.
+  // Dentro del panel: una hilera.
   panel.addEventListener("click", function (evento) {
-    var enlace = evento.target.closest("a[data-hilera], a[data-zona-volver]");
+    var enlace = evento.target.closest("a[data-hilera]");
     if (!enlace || evento.ctrlKey || evento.metaKey || evento.shiftKey) return;
     evento.preventDefault();
-    elegir(enlace.dataset.zonaVolver || enlace.dataset.zona, enlace.dataset.hilera || null);
+    elegir(enlace.dataset.zona, enlace.dataset.hilera);
   });
 })();

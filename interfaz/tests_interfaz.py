@@ -348,7 +348,7 @@ class BotonesDeLaZonaTests(JornadaFicticia):
         self.assertContains(panel, "Las hojas están menos verdes que en el resto de las hileras.")
         self.assertContains(panel, "Revisar hoy en terreno.")
         self.assertContains(panel, "Nueva en este vuelo")
-        self.assertContains(panel, "Toda la zona A-1")
+        self.assertNotContains(panel, "Toda la zona")
         self.assertContains(panel, 'aria-current="true">1</a>')
         # Los botones quedan solo para esa hilera.
         self.assertContains(panel, 'href="/zonas/A-1/imagenes/?fecha=2026-10-12&amp;hilera=1"')
