@@ -76,9 +76,17 @@
       document.addEventListener("keydown", function (evento) {
         if (evento.key === "Escape" && visor.classList.contains("ct-photo--expandida")) ampliar(false);
       });
-      // Un clic en el fondo oscuro (fuera de la foto) también la cierra.
+      // Un clic en el fondo oscuro (fuera de la foto) también la cierra. Solo si el clic empezó en el fondo y
+      // no se arrastró: al mover la foto acercada se captura el puntero en el visor, y el clic que llega al
+      // soltar tiene como destino el visor aunque haya empezado sobre la foto.
+      var fondo = null;
+      visor.addEventListener("pointerdown", function (evento) {
+        fondo = evento.target === visor ? { x: evento.clientX, y: evento.clientY } : null;
+      }, true);
       visor.addEventListener("click", function (evento) {
-        if (evento.target === visor && visor.classList.contains("ct-photo--expandida")) ampliar(false);
+        var quieto = fondo && Math.hypot(evento.clientX - fondo.x, evento.clientY - fondo.y) < 6;
+        if (quieto && evento.target === visor && visor.classList.contains("ct-photo--expandida")) ampliar(false);
+        fondo = null;
       });
     }
 
