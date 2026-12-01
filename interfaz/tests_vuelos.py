@@ -67,14 +67,12 @@ class RegistroVueloTests(MediaTemporal):
         self.assertContains(tabla, '<td class="num">2</td>', html=True)
         self.assertEqual(tabla.context["filas"][0]["estado"], "En proceso")
 
-    def test_fotos_del_dron_sin_nombre_dji_se_rechazan_al_subir(self):
+    def test_fotos_sin_nombre_dji_se_registran_como_fotos_comunes(self):
         b3 = Zona.objects.get(nombre="B-3")
-        respuesta = self.client.post(reverse("interfaz:cargas"), {
+        self.client.post(reverse("interfaz:cargas"), {
             "fecha_vuelo": "2026-10-10", "tipo": "interior", "zona": b3.pk,
             "hilera": Hilera.objects.get(zona=b3, numero=15).pk, "imagenes": [SimpleUploadedFile("a.jpg", JPG)]})
-        self.assertContains(respuesta, "Ninguna foto tiene el nombre que pone el dron")
-        self.assertContains(respuesta, "desmarca «Fotos tomadas con el dron»")
-        self.assertFalse(Carga.objects.exists())
+        self.assertFalse(Vuelo.objects.get().es_captura_dron)
 
     def test_vuelo_del_dron_sin_nombres_dji_termina_en_error_legible(self):
         carpeta = Path(self.media) / "sin_dji"

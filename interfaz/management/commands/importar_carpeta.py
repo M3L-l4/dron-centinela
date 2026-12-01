@@ -2,7 +2,7 @@
 
     python manage.py importar_carpeta D:\\DCIM\\DJI_202609101521_004 --zona A-3 --hilera 15
     python manage.py importar_carpeta <ruta> --tipo exterior --sector TECHO-3
-    python manage.py importar_carpeta <ruta> --tipo exterior --sector TECHO-3 --sin-dron   # fotos de celular
+    python manage.py importar_carpeta <ruta> --tipo exterior --sector TECHO-3 --sin-dron   # forzar fotos comunes
 
 Por defecto los archivos se quedan donde están (cada vuelo puede pesar varios GB) y solo se
 guardan sus rutas: si la carpeta se mueve o el disco se desconecta, el vuelo queda en ERROR al
@@ -10,7 +10,9 @@ reprocesarlo. Con --copiar los archivos se copian a MEDIA_ROOT/importados/ y el 
 depende de la carpeta original. El vuelo se procesa la próxima vez que se abra Cargas con el
 servidor encendido, o a mano con `procesar_vuelos --una-vez`.
 
-Con --sin-dron cada JPG o PNG de la carpeta es un disparo RGB (no se exige el nombre DJI).
+El origen se detecta por los nombres: si ningún archivo tiene el nombre que pone el dron
+(DJI_AAAAMMDDHHMMSS_NNNN_…), cada JPG o PNG de la carpeta se registra como un disparo RGB de celular
+o cámara común. Con --sin-dron se fuerza ese modo aunque haya archivos del dron.
 """
 
 import shutil
@@ -43,7 +45,7 @@ class Command(BaseCommand):
         parser.add_argument("--copiar", action="store_true",
                             help="Copiar los archivos a media/importados/ en vez de dejarlos en la carpeta original")
         parser.add_argument("--sin-dron", action="store_true",
-                            help="Fotos de celular o cámara común: cada JPG o PNG es un disparo, sin nombre DJI")
+                            help="Forzar fotos de celular o cámara común (se detecta solo si ningún archivo tiene nombre DJI)")
 
     def handle(self, *args, ruta, tipo, zona, hilera, sector, fecha, forzar, copiar, sin_dron, **options):
         carpeta = Path(ruta).resolve()
@@ -75,17 +77,19 @@ class Command(BaseCommand):
             raise CommandError(f"La carpeta {carpeta} ya se importó. Usa --forzar para importarla otra vez.")
 
         nombres = cargar_config()["nombres"]
+        if not sin_dron:
+            # El origen se detecta por los nombres: sin ningún archivo DJI_…, son fotos de celular o cámara.
+            agrupacion = agrupar_disparos(archivos_de(carpeta), nombres)
+            if not agrupacion.disparos:
+                sin_dron = True
+                self.stdout.write("Ningún archivo tiene el nombre que pone el dron: se registran como fotos de "
+                                  "celular o cámara común.")
         if sin_dron:
             disparos = disparos_comunes(archivos_de(carpeta))
             usados = {r for d in disparos for r in d.archivos.values()}
             agrupacion = Agrupacion(disparos, [], [str(r) for r in archivos_de(carpeta) if str(r) not in usados])
             if not disparos:
-                raise CommandError("La carpeta no tiene fotos JPG o PNG.")
-        else:
-            agrupacion = agrupar_disparos(archivos_de(carpeta), nombres)
-            if not agrupacion.disparos:
-                raise CommandError("La carpeta no tiene archivos con nombres DJI_AAAAMMDDHHMMSS_NNNN_…. "
-                                   "Si son fotos de celular o cámara común, usa --sin-dron.")
+                raise CommandError("La carpeta no tiene fotos del dron (DJI_AAAAMMDDHHMMSS_NNNN_…) ni fotos JPG o PNG.")
         if fecha is None:
             primera = min((d.tomada_en for d in agrupacion.disparos if d.tomada_en), default=None)
             fecha = primera.date() if primera else timezone.localdate()

@@ -16,7 +16,7 @@ from .models import Carga, Hilera, SectorMalla, Zona
 JPG = b"\xff\xd8\xff\xe0" + b"\x00" * 64
 TIF = b"II*\x00" + b"\x00" * 64
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
-# Nombres que pone el dron: con «Fotos tomadas con el dron» marcado, al menos una foto debe tenerlo.
+# Nombres que pone el dron: si al menos una foto lo tiene, la carga se trata como del dron.
 DJI_JPG = "DJI_20261012101010_0001_D.JPG"
 DJI_TIF = "DJI_20261012101010_0001_MS_R.TIF"
 
@@ -285,20 +285,20 @@ class CargasTests(TestCase):
         self.assertContains(respuesta, "alert alert-warning")
         self.assertContains(respuesta, "python manage.py cargar_demo")
 
-    def test_rechaza_png(self):
-        respuesta = self.subir(SimpleUploadedFile("foto.png", PNG))
+    def test_rechaza_png_junto_a_fotos_del_dron(self):
+        respuesta = self.subir(SimpleUploadedFile(DJI_JPG, JPG), SimpleUploadedFile("foto.png", PNG))
         self.assertEqual(respuesta.status_code, 200)
         self.assertContains(respuesta, "foto.png: formato no permitido")
         self.assertFalse(Carga.objects.exists())
 
     def test_rechaza_extension_falsa(self):
-        respuesta = self.subir(SimpleUploadedFile("falsa.jpg", PNG))
+        respuesta = self.subir(SimpleUploadedFile(DJI_JPG, JPG), SimpleUploadedFile("falsa.jpg", PNG))
         self.assertContains(respuesta, "falsa.jpg: el contenido no es una imagen JPG o TIF")
         self.assertFalse(Carga.objects.exists())
 
     def test_exige_imagenes(self):
         respuesta = self.subir()
-        self.assertContains(respuesta, "Elige al menos una imagen JPG o TIF.")
+        self.assertContains(respuesta, "Elige al menos una imagen JPG, TIF o PNG.")
 
     def test_rechaza_fecha_futura(self):
         respuesta = self.subir(SimpleUploadedFile("a.jpg", JPG), fecha="2999-01-01")
@@ -308,7 +308,7 @@ class CargasTests(TestCase):
         cabecera = {"HTTP_X_REQUESTED_WITH": "XMLHttpRequest"}
         ok = self.subir(SimpleUploadedFile(DJI_JPG, JPG), **cabecera)
         self.assertEqual(ok.json(), {"ok": True, "url": reverse("interfaz:cargas")})
-        error = self.subir(SimpleUploadedFile("a.png", PNG), ubicacion={}, **cabecera)
+        error = self.subir(SimpleUploadedFile(DJI_JPG, JPG), SimpleUploadedFile("a.png", PNG), ubicacion={}, **cabecera)
         self.assertEqual(error.status_code, 400)
         datos = error.json()
         self.assertFalse(datos["ok"])

@@ -26,10 +26,9 @@
     <div class="ct-drop" id="zona-drop">
       <span class="ct-drop-icon"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 17.5H7a4.5 4.5 0 0 1-.7-8.95 6 6 0 0 1 11.6 1.2 3.9 3.9 0 0 1-.4 7.75h-1"/><path d="M12 21v-8.5"/><path d="M8.8 15.2 12 12l3.2 3.2"/></svg></span>
       <p class="ct-drop-title">Arrastra las fotografías del vuelo aquí</p>
-      <p class="ct-muted" id="formatos-dron">Imágenes RGB y multiespectrales del dron, en JPG o TIF · hasta 100 MB cada una</p>
-      <p class="ct-muted" id="formatos-comunes" hidden>Fotos de celular o cámara común, en JPG o PNG · hasta 100 MB cada una</p>
+      <p class="ct-muted">Imágenes del dron (JPG o TIF) o fotos de celular o cámara común (JPG o PNG) · hasta 100 MB cada una</p>
       <label class="btn btn-primary ct-btn" for="{{ form.imagenes.id_for_label }}" tabindex="0" id="btn-examinar"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5v10A1.5 1.5 0 0 0 5 19h14a1.5 1.5 0 0 0 1.5-1.5V9A1.5 1.5 0 0 0 19 7.5h-7l-2-2.5H5A1.5 1.5 0 0 0 3.5 6.5z"/></svg>Examinar archivos</label>
-      <input class="visually-hidden" type="file" name="{{ form.imagenes.html_name }}" id="{{ form.imagenes.id_for_label }}" multiple accept=".jpg,.jpeg,.tif,.tiff">
+      <input class="visually-hidden" type="file" name="{{ form.imagenes.html_name }}" id="{{ form.imagenes.id_for_label }}" multiple accept=".jpg,.jpeg,.tif,.tiff,.png">
     </div>
 
     <div id="lista-archivos" class="ct-files" hidden>
@@ -75,16 +74,6 @@
           <label class="ct-label" for="{{ form.sector.id_for_label }}">Sector de malla <span class="ct-muted">(obligatorio)</span></label>
           {{ form.sector }}
           <div class="invalid-feedback{% if form.sector.errors %} d-block{% endif %}" data-error="sector">{{ form.sector.errors|join:" " }}</div>
-        </div>
-        <div class="ct-field ct-field--casilla">
-          <span class="ct-label">Origen de las fotos</span>
-          <div class="form-check">
-            {# El oculto hace que una casilla desmarcada también se envíe (ver CasillaMarcadaPorDefecto). #}
-            <input type="hidden" name="{{ form.es_captura_dron.html_name }}" value="false">
-            <input class="form-check-input" type="checkbox" name="{{ form.es_captura_dron.html_name }}" id="{{ form.es_captura_dron.id_for_label }}" value="true"{% if form.es_captura_dron.value %} checked{% endif %}>
-            <label class="form-check-label" for="{{ form.es_captura_dron.id_for_label }}">{{ form.es_captura_dron.label }}</label>
-          </div>
-          <div class="invalid-feedback{% if form.es_captura_dron.errors %} d-block{% endif %}" data-error="es_captura_dron">{{ form.es_captura_dron.errors|join:" " }}</div>
         </div>
       </div>
         <div class="ct-field ct-form-submit">
@@ -143,5 +132,5 @@
   </section>
 </main>
 {% endblock %}
-{% block scripts %}<script src="{% static 'interfaz/js/cargas.js' %}"></script>
+{% block scripts %}<script src="{% static 'interfaz/js/cargas.js' %}?v=2"></script>
 <script src="{% static 'interfaz/js/selector.js' %}?v=2"></script>{% endblock %}

@@ -42,10 +42,8 @@ class Base(MediaTemporal):
         self.h15 = Hilera.objects.get(zona=self.b3, numero=15)
         self.sector = SectorMalla.objects.first()
 
-    def subir(self, archivos, tipo="interior", dron="false", **extra):
+    def subir(self, archivos, tipo="interior", **extra):
         datos = {"fecha_vuelo": "2026-10-10", "tipo": tipo, "imagenes": archivos}
-        if dron is not None:
-            datos["es_captura_dron"] = dron
         datos.update({"zona": self.b3.pk, "hilera": self.h15.pk} if tipo == "interior" else {"sector": self.sector.pk})
         datos.update(extra)
         return self.client.post(reverse("interfaz:cargas"), datos)
@@ -55,19 +53,22 @@ class Base(MediaTemporal):
 
 
 class FormularioTests(Base):
-    def test_la_casilla_viene_marcada_con_su_campo_oculto(self):
+    def test_ya_no_pregunta_el_origen(self):
         pagina = self.client.get(reverse("interfaz:cargas"))
-        self.assertContains(pagina, '<input type="hidden" name="es_captura_dron" value="false">', html=True)
-        self.assertContains(pagina, 'name="es_captura_dron" id="id_es_captura_dron" value="true" checked')
-        self.assertContains(pagina, "Fotos tomadas con el dron")
+        self.assertNotContains(pagina, "es_captura_dron")
+        self.assertNotContains(pagina, "Fotos tomadas con el dron")
 
-    def test_casilla_marcada_gana_al_oculto(self):
-        self.subir([SimpleUploadedFile(DJI_JPG, JPG)], dron=["false", "true"])
+    def test_con_nombre_del_dron_se_detecta_dron(self):
+        self.subir([SimpleUploadedFile(DJI_JPG, JPG)])
         self.assertTrue(Vuelo.objects.get().es_captura_dron)
 
-    def test_si_no_se_envia_se_asume_dron(self):
-        self.subir([SimpleUploadedFile(DJI_JPG, JPG)], dron=None)
+    def test_un_nombre_del_dron_basta(self):
+        self.subir([SimpleUploadedFile(DJI_JPG, JPG), SimpleUploadedFile("otra.jpg", JPG)])
         self.assertTrue(Vuelo.objects.get().es_captura_dron)
+
+    def test_el_campo_enviado_a_mano_se_ignora(self):
+        self.subir([SimpleUploadedFile("IMG_0001.jpg", foto())], es_captura_dron="true")
+        self.assertFalse(Vuelo.objects.get().es_captura_dron)
 
     def test_sin_dron_acepta_png_y_nombres_cualesquiera(self):
         respuesta = self.subir([SimpleUploadedFile("IMG_0001.png", foto("PNG")),
@@ -77,7 +78,7 @@ class FormularioTests(Base):
 
     def test_sin_dron_rechaza_tif(self):
         respuesta = self.subir([SimpleUploadedFile("banda.tif", TIF)])
-        self.assertContains(respuesta, "banda.tif: formato no permitido (solo JPG o PNG).")
+        self.assertContains(respuesta, "banda.tif: las imágenes TIF solo se aceptan con el nombre que pone el dron")
         self.assertFalse(Carga.objects.exists())
 
     def test_sin_dron_revisa_el_contenido(self):
@@ -85,7 +86,7 @@ class FormularioTests(Base):
         self.assertContains(respuesta, "el contenido no es una imagen JPG o PNG")
 
     def test_con_dron_png_sigue_rechazado(self):
-        respuesta = self.subir([SimpleUploadedFile("a.png", foto("PNG"))], dron="true")
+        respuesta = self.subir([SimpleUploadedFile(DJI_JPG, JPG), SimpleUploadedFile("a.png", foto("PNG"))])
         self.assertContains(respuesta, "formato no permitido (solo JPG o TIF)")
 
 
@@ -195,12 +196,15 @@ class ImportarCarpetaSinDronTests(Base):
         self.assertEqual(vuelo.n_disparos, 2)
         self.assertIn("1 archivos ignorados por no ser JPG o PNG", salida.getvalue())
 
-    def test_sin_la_opcion_sugiere_usarla(self):
+    def test_sin_nombres_del_dron_se_detecta_solo(self):
         carpeta = Path(self.media) / "celular"
         carpeta.mkdir()
         (carpeta / "IMG_1.jpg").write_bytes(foto())
-        with self.assertRaisesMessage(Exception, "usa --sin-dron"):
-            call_command("importar_carpeta", str(carpeta), "--zona", "B-3", stdout=StringIO())
+        salida = StringIO()
+        call_command("importar_carpeta", str(carpeta), "--tipo", "exterior", "--sector", self.sector.codigo,
+                     "--fecha", "2026-10-10", stdout=salida)
+        self.assertFalse(Vuelo.objects.get().es_captura_dron)
+        self.assertIn("se registran como fotos de celular o cámara común", salida.getvalue())
 
     def test_registrar_vuelo_sin_dron_ignora_otros_formatos(self):
         carpeta = Path(self.media) / "mezcla"

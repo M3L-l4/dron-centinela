@@ -16,12 +16,14 @@
   var zona = form.elements.zona;
   var hilera = form.elements.hilera;
   var sector = form.elements.sector;
-  var dron = form.querySelector("input[type=checkbox][name=es_captura_dron]");
   var modalEl = document.getElementById("modal-confirmar");
   var modal = modalEl && window.bootstrap ? bootstrap.Modal.getOrCreateInstance(modalEl) : null;
   var hayZonas = form.dataset.hayZonas === "1";
 
-  // Fotos del dron: JPG o TIF. Fotos de celular o cámara común: JPG o PNG.
+  // El origen se detecta por los nombres, igual que en el servidor: si al menos un archivo tiene el
+  // nombre que pone el dron, la carga es del dron (JPG o TIF); si no, son fotos de celular o cámara
+  // común (JPG o PNG).
+  var NOMBRE_DRON = /^DJI_\d{14}_\d{4}_(D|F|MS_G|MS_R|MS_RE|MS_NIR)\.(jpe?g|tiff?)$/i;
   var EXTENSIONES_DRON = ["jpg", "jpeg", "tif", "tiff"];
   var EXTENSIONES_COMUNES = ["jpg", "jpeg", "png"];
   var TAMANO_MAXIMO = 100 * 1024 * 1024;
@@ -46,16 +48,18 @@
   }
 
   function esDron() {
-    return !dron || dron.checked;
+    return archivos.some(function (a) { return NOMBRE_DRON.test(a.file.name); });
   }
 
   function formatos() {
+    if (!archivos.length) return "JPG, TIF o PNG";
     return esDron() ? "JPG o TIF" : "JPG o PNG";
   }
 
   function motivoRechazo(file) {
     var extension = file.name.split(".").pop().toLowerCase();
     var permitidas = esDron() ? EXTENSIONES_DRON : EXTENSIONES_COMUNES;
+    if (!esDron() && (extension === "tif" || extension === "tiff")) return "TIF solo con nombre del dron";
     if (file.name.indexOf(".") < 0 || permitidas.indexOf(extension) < 0) return "Solo " + formatos();
     if (file.size > TAMANO_MAXIMO) return "Supera 100 MB";
     return "";
@@ -120,6 +124,8 @@
   }
 
   function actualizar() {
+    // El origen depende de todos los archivos elegidos: se revisan de nuevo cada vez.
+    archivos.forEach(function (a) { a.motivo = motivoRechazo(a.file); });
     // El campo de archivos solo lleva los aceptados.
     var transferencia = new DataTransfer();
     validos().forEach(function (a) { transferencia.items.add(a.file); });
@@ -155,7 +161,8 @@
     var rechazados = archivos.length - aceptados.length;
     resumen.textContent =
       aceptados.length + (aceptados.length === 1 ? " imagen lista" : " imágenes listas") + " · " + tamano(total) +
-      (rechazados ? " · " + rechazados + (rechazados === 1 ? " rechazada (no se subirá)" : " rechazadas (no se subirán)") : "");
+      (rechazados ? " · " + rechazados + (rechazados === 1 ? " rechazada (no se subirá)" : " rechazadas (no se subirán)") : "") +
+      (aceptados.length ? " · " + (esDron() ? "Fotos del dron" : "Fotos de celular o cámara común (sin índices)") : "");
     bloqueLista.hidden = archivos.length === 0;
     subir.disabled = enviando || aceptados.length === 0 || faltanDatos();
   }
@@ -236,21 +243,6 @@
     actualizar();
   });
 
-  // Origen de las fotos: cambia los formatos aceptados y vuelve a revisar los archivos elegidos.
-  function mostrarOrigen() {
-    input.accept = (esDron() ? EXTENSIONES_DRON : EXTENSIONES_COMUNES).map(function (e) { return "." + e; }).join(",");
-    document.getElementById("formatos-dron").hidden = !esDron();
-    document.getElementById("formatos-comunes").hidden = esDron();
-  }
-  if (dron) {
-    dron.addEventListener("change", function () {
-      archivos.forEach(function (a) { a.motivo = motivoRechazo(a.file); });
-      mostrarOrigen();
-      mostrarErrores([]);
-      actualizar();
-    });
-  }
-
   // Campos del vuelo
   form.querySelectorAll("input[name=tipo]").forEach(function (radio) {
     radio.addEventListener("change", function () {
@@ -297,7 +289,7 @@
       tipoActual() === "interior"
         ? filaResumen("Zona / Hilera", textoOpcion(zona) + " · " + textoOpcion(hilera))
         : filaResumen("Sector de malla", textoOpcion(sector)),
-      filaResumen("Origen de las fotos", esDron() ? "Dron" : "Celular o cámara común (sin dron)"),
+      filaResumen("Origen de las fotos", esDron() ? "Dron (detectado por el nombre de los archivos)" : "Celular o cámara común (sin dron)"),
       filaResumen("Imágenes", aceptados.length + " · " + tamano(aceptados.reduce(function (s, a) { return s + a.file.size; }, 0)))
     );
   }
@@ -357,7 +349,6 @@
   }
 
   mostrarBloques();
-  mostrarOrigen();
   actualizar();
 })();
 

@@ -35,15 +35,13 @@ class VariosArchivosField(forms.FileField):
         return [limpiar(data, initial)] if data else []
 
 
-class CasillaMarcadaPorDefecto(forms.CheckboxInput):
-    """Casilla que vale True si el formulario no la envía. La plantilla pone antes un campo oculto
-    con "false", para que una casilla desmarcada sí llegue (y gane la casilla si está marcada)."""
+def son_del_dron(nombres):
+    """True si al menos un archivo tiene el nombre que pone el dron (DJI_AAAAMMDDHHMMSS_NNNN_<sufijo>).
 
-    def value_from_datadict(self, data, files, name):
-        if name not in data:
-            return True
-        valores = data.getlist(name) if hasattr(data, "getlist") else [data[name]]
-        return super().value_from_datadict({name: valores[-1]}, files, name)
+    Así se detecta el origen de las fotos sin preguntarlo: el dron siempre nombra sus archivos de esa
+    forma, y un celular o una cámara común no."""
+    patron = re.compile(cargar_config()["nombres"]["disparo"], re.IGNORECASE)
+    return any(patron.match(Path(n).name) for n in nombres)
 
 
 class SelectHilera(forms.Select):
@@ -63,7 +61,10 @@ def validar_imagen(archivo, dron=True):
     Del dron: JPG o TIF. Sin dron (celular o cámara común): JPG o PNG."""
     extensiones, firmas, formatos = ((EXTENSIONES, FIRMAS, "JPG o TIF") if dron
                                      else (EXTENSIONES_COMUNES, FIRMAS_COMUNES, "JPG o PNG"))
-    if Path(archivo.name).suffix.lower() not in extensiones:
+    extension = Path(archivo.name).suffix.lower()
+    if not dron and extension in EXTENSIONES - EXTENSIONES_COMUNES:
+        return "las imágenes TIF solo se aceptan con el nombre que pone el dron (por ejemplo DJI_20260910152425_0001_MS_R.TIF)"
+    if extension not in extensiones:
         return f"formato no permitido (solo {formatos})"
     if archivo.size > TAMANO_MAXIMO:
         return "supera los 100 MB"
@@ -109,17 +110,10 @@ class CargaForm(forms.Form):
         empty_label="Elige un sector",
         widget=forms.Select(attrs={"class": "form-select ct-select-sector"}),
     )
-    # Va antes de `imagenes`: clean_imagenes depende de él. Si no se envía, se asume dron.
-    es_captura_dron = forms.BooleanField(
-        label="Fotos tomadas con el dron",
-        required=False,
-        initial=True,
-        widget=CasillaMarcadaPorDefecto(attrs={"class": "form-check-input"}),
-    )
     imagenes = VariosArchivosField(
         label="Imágenes",
         required=False,
-        widget=VariosArchivosInput(attrs={"accept": ".jpg,.jpeg,.tif,.tiff"}),
+        widget=VariosArchivosInput(attrs={"accept": ".jpg,.jpeg,.tif,.tiff,.png"}),
     )
 
     def __init__(self, *args, **kwargs):
@@ -168,9 +162,12 @@ class CargaForm(forms.Form):
 
     def clean_imagenes(self):
         archivos = self.cleaned_data["imagenes"]
-        dron = self.cleaned_data.get("es_captura_dron", True)
         if not archivos:
-            raise forms.ValidationError(f"Elige al menos una imagen {'JPG o TIF' if dron else 'JPG o PNG'}.")
+            raise forms.ValidationError("Elige al menos una imagen JPG, TIF o PNG.")
+        # El origen se detecta por los nombres: con al menos un nombre del dron, la carga es del dron
+        # (JPG o TIF); si no, son fotos de celular o cámara común (JPG o PNG).
+        dron = son_del_dron(a.name for a in archivos)
+        self.cleaned_data["es_captura_dron"] = dron
         errores = []
         for archivo in archivos:
             motivo = validar_imagen(archivo, dron)
@@ -178,12 +175,6 @@ class CargaForm(forms.Form):
                 errores.append(f"{archivo.name}: {motivo}.")
         if errores:
             raise forms.ValidationError(errores)
-        if dron:
-            patron = re.compile(cargar_config()["nombres"]["disparo"], re.IGNORECASE)
-            if not any(patron.match(a.name) for a in archivos):
-                raise forms.ValidationError(
-                    "Ninguna foto tiene el nombre que pone el dron (por ejemplo DJI_20260910152425_0001_D.JPG). "
-                    "Si no son fotos del dron, desmarca «Fotos tomadas con el dron».")
         return archivos
 
 

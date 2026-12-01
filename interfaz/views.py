@@ -491,7 +491,7 @@ def _guardar_carga(form):
         )
         # Cada Carga crea su Vuelo PENDIENTE; un hilo en segundo plano lo analiza apenas se
         # confirma la transacción (servicios/automatico.py).
-        registrar_vuelo(carga, Path(settings.MEDIA_ROOT) / carpeta, es_captura_dron=datos["es_captura_dron"])
+        registrar_vuelo(carga, Path(settings.MEDIA_ROOT) / carpeta, es_captura_dron=datos.get("es_captura_dron", True))
         programar_procesamiento()
     return carga
 
