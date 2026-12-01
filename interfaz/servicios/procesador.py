@@ -201,6 +201,7 @@ def procesar(vuelo, config, umbrales):
                 motivo={"resumen": resumen.get("motivo_invalida") or "pendiente de clasificar",
                         "valida": resumen["valida"], "manchas": resumen.get("manchas", False),
                         "ndre_ndvi": resumen.get("ndre_ndvi"), "regiones": regiones,
+                        "oidio_pct": resumen.get("oidio"),
                         "disparos_excluidos": [{"disparo": n, "motivo": a["motivo"]}
                                                for n, a in analisis.items() if not a.get("confiable")]},
             )
@@ -255,6 +256,12 @@ def fecha_anterior(fecha):
             .order_by("-fecha").values_list("fecha", flat=True).first())
 
 
+def hay_oidio(porcentaje, umbrales):
+    """Si las manchas blancas de la hilera llegan al % de umbrales.toml ([oidio] porcentaje_minimo)."""
+    minimo = umbrales.get("oidio", {}).get("porcentaje_minimo")
+    return porcentaje is not None and minimo is not None and porcentaje >= float(minimo)
+
+
 def reclasificar_jornada(fecha, umbrales):
     """Clasifica todas las hileras de la jornada contra la propia jornada (y la anterior, si existe)."""
     actuales = _resultados_jornada(fecha)
@@ -272,8 +279,9 @@ def reclasificar_jornada(fecha, umbrales):
     for h, r in actuales.items():
         c = clasificadas[h]
         motivo = {k: v for k, v in r.motivo.items()
-                  if k in ("valida", "manchas", "ndre_ndvi", "regiones", "disparos_excluidos")}
+                  if k in ("valida", "manchas", "ndre_ndvi", "regiones", "disparos_excluidos", "oidio_pct")}
         motivo.update(c["motivo"])
+        motivo["oidio"] = hay_oidio(motivo.get("oidio_pct"), umbrales)
         motivo["jornada"] = fecha.isoformat()
         motivo["jornada_anterior"] = anterior.isoformat() if anterior else None
         ResultadoHilera.objects.filter(pk=r.pk).update(nivel=c["nivel"], tipo_alerta=c["tipo_alerta"], motivo=motivo)

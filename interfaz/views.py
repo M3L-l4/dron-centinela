@@ -309,7 +309,10 @@ def _tarjetas(nivel, interpretacion, frases="", causa="", que_hacer="", tendenci
     if frases:
         tarjetas.append({"clave": "visto", "titulo": "Qué se vio", "texto": frases})
     if causa:
-        tarjetas.append({"clave": "causa", "titulo": "Posible causa", "texto": causa, "tag": "Por confirmar en terreno"})
+        # Puede ser más de una (la de la clasificación y la de oídio): una línea por causa.
+        lineas = [causa] if isinstance(causa, str) else list(causa)
+        tarjetas.append({"clave": "causa", "titulo": "Posible causa", "texto": " ".join(lineas), "lineas": lineas,
+                         "tag": "Por confirmar en terreno"})
     if que_hacer:
         tarjetas.append({"clave": "pauta", "titulo": "Qué hacer", "texto": que_hacer})
     if tendencia:
@@ -336,7 +339,7 @@ def _inspeccion(zona, hilera, datos):
             "foto": hilera["foto"], "metricas": hilera.get("metricas", {}), "tonos": hilera.get("tonos", {}),
             "estres": ESTRES[nivel],
             "tarjetas": _tarjetas(
-                nivel, INTERPRETACION_ESTRES[nivel], " ".join(hilera.get("frases", [])), hilera.get("causa", ""),
+                nivel, INTERPRETACION_ESTRES[nivel], " ".join(hilera.get("frases", [])), hilera.get("causa", []),
                 hilera.get("que_hacer", ""), hilera.get("tendencia", ""), (previa, datos["vuelo"]) if previa else None,
                 hilera.get("motivo", ""), hilera.get("calibracion", ""), hilera.get("advertencias", [])),
         }
@@ -363,7 +366,7 @@ def _inspeccion(zona, hilera, datos):
         "tarjetas": _tarjetas(
             nivel, interpretacion,
             h + " ".join(detalle["frases"]) if problema and detalle.get("frases") else "",
-            h + detalle["causa_simple"] if detalle.get("causa_simple") else "",
+            [h + c for c in detalle["causa_simple"]] if detalle.get("causa_simple") else "",
             lenguaje.QUE_HACER[nivel],
             h + detalle["tendencia"][:1].lower() + detalle["tendencia"][1:] if detalle.get("tendencia") else "",
             None, h + detalle["motivo"] if detalle.get("motivo") else "", detalle.get("calibracion", ""),

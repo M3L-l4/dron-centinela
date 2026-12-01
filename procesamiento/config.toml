@@ -101,6 +101,21 @@ s_min = 50
 v_min = 40
 v_max = 180
 
+[oidio]
+# Posibles manchas de oídio en la foto RGB, solo por color (procesamiento/oidio.py). Todo PROVISIONAL:
+# no se calibró con fotos de oídio de esta casa sombra. Escala HSV de OpenCV (S y V de 0 a 255); las medidas
+# en píxeles son para el marco de 2592 de ancho y se escalan en proporción. El % mínimo para avisar
+# está en umbrales.toml ([oidio] porcentaje_minimo).
+ancho_referencia_px = 2592
+desenfoque_px = 5          # lado del desenfoque gaussiano previo (impar; quita el ruido del sensor)
+v_min = 170                # brillo mínimo: el polvillo blanco es claro
+v_max = 250                # sobre esto es un brillo de la luz en la hoja, no una mancha
+margen_brillo_px = 3       # alrededor de un brillo tampoco se cuenta (su borde suavizado queda gris claro)
+s_max = 40                 # saturación máxima: blanco o gris, casi sin color
+area_minima_px = 60        # manchas más chicas no cuentan (puntos de luz, ruido)
+hueco_max_px = 4000        # huecos del dosel de hasta esta área se analizan (ahí suele estar la mancha)
+max_regiones = 3
+
 [miniaturas]
 lado = 640
 

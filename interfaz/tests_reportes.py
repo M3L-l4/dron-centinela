@@ -169,6 +169,23 @@ class LenguajeSimpleTests(TestCase):
         self.assertEqual(lenguaje.observaciones(normal), ["Se ve igual que el resto de las hileras."])
         self.assertEqual(lenguaje.causa(normal), "")
 
+    def test_oidio_se_suma_a_las_causas(self):
+        from . import lenguaje
+        from .servicios.procesador import hay_oidio
+        umbrales = {"oidio": {"porcentaje_minimo": 2.5}}
+        self.assertTrue(hay_oidio(2.5, umbrales))
+        self.assertFalse(hay_oidio(2.4, umbrales))
+        self.assertFalse(hay_oidio(None, umbrales))
+        con = self.resultado(tipo="ENFERMEDAD", activadas=[], oidio=True, oidio_pct=3.1)
+        self.assertEqual(lenguaje.causas(con), ["Puede ser una enfermedad o plaga en las hojas",
+                                                "Posibles manchas de oídio detectadas (por confirmar en terreno)"])
+        # También en una hilera normal en los índices: el oídio puede verse antes de que baje el verdor.
+        normal = self.resultado(nivel="VERDE", tipo="NINGUNA", activadas=[], oidio=True, oidio_pct=3.1)
+        self.assertEqual(lenguaje.causas(normal), ["Posibles manchas de oídio detectadas (por confirmar en terreno)"])
+        self.assertEqual(lenguaje.explicar(normal, "ok")["oidio"], lenguaje.OIDIO)
+        self.assertEqual(lenguaje.causas(self.resultado(activadas=[], oidio=False, oidio_pct=1.0)),
+                         ["Puede faltar abono o riego"])
+
     def test_referencia_limitada_lo_dice(self):
         from . import lenguaje
         r = self.resultado(nivel="VERDE", tipo="NINGUNA", activadas=[], referencia_limitada=True)

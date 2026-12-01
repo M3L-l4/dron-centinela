@@ -28,7 +28,7 @@ Misma plantilla en pantalla y en PDF.{% endcomment %}
           <h4 class="ct-item-titulo">Zona {{ f.zona }} · Hilera {{ f.hilera }} <small>tramo {{ f.tramo }}</small></h4>
           <dl class="ct-item-datos">
             <div><dt>Qué se vio</dt><dd>{% for o in f.explicacion.observaciones %}<span class="ct-item-linea">{{ o }}</span>{% endfor %}</dd></div>
-            {% if f.explicacion.causa %}<div><dt>Posible causa</dt><dd>{{ f.explicacion.causa }} (por confirmar en terreno)</dd></div>{% endif %}
+            {% if f.explicacion.causa or f.explicacion.oidio %}<div><dt>Posible causa</dt><dd>{% if f.explicacion.causa %}<span class="ct-item-linea">{{ f.explicacion.causa }} (por confirmar en terreno)</span>{% endif %}{% if f.explicacion.oidio %}<span class="ct-item-linea">{{ f.explicacion.oidio }}</span>{% endif %}</dd></div>{% endif %}
             <div class="ct-item-accion"><dt>Qué hacer</dt><dd>{{ f.explicacion.que_hacer }}</dd></div>
           </dl>
         </div>

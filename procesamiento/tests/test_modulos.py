@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from procesamiento import (alineacion, calibracion, clasificacion, config, dano_foliar, filas, indices,
-                           lectura, malla, mascara, pipeline, sintetico)
+                           lectura, malla, mascara, oidio, pipeline, sintetico)
 
 CFG = config.cargar_config()
 UMBRALES = config.cargar_umbrales()
@@ -272,6 +272,48 @@ class DanoFoliarTests(unittest.TestCase):
         dosel = np.zeros((60, 60), bool)
         dosel[:10] = True
         self.assertEqual(dano_foliar.medir(self.bgr, dosel, CFG["dano_foliar"]).porcentaje, 0.0)
+
+
+class OidioTests(unittest.TestCase):
+    """Manchas blancas (posible oídio) por color: V alto y S bajo, dentro del dosel de la hilera."""
+
+    def setUp(self):
+        self.cfg = dict(CFG["oidio"], ancho_referencia_px=200)   # medidas en px tal cual (foto de 200 de ancho)
+        self.bgr = np.zeros((200, 200, 3), np.uint8)
+        self.bgr[:] = (50, 130, 60)                   # hoja sana
+        self.dosel = np.zeros((200, 200), bool)
+        self.dosel[:, 50:150] = True                  # la hilera: 100 x 200 = 20 000 px
+
+    def test_mide_el_porcentaje_del_dosel_con_manchas_blancas(self):
+        self.bgr[40:60, 70:90] = (215, 220, 218)      # polvillo blanco, 400 px
+        self.bgr[120:140, 100:130] = (175, 182, 180)  # polvillo gris, 600 px
+        medida = oidio.medir(self.bgr, self.dosel, self.cfg)
+        self.assertAlmostEqual(medida.porcentaje, 100 * 1000 / 20000, delta=0.8)   # el desenfoque recorta el borde
+        self.assertEqual(len(medida.regiones), 2)
+        self.assertEqual(medida.regiones[0]["area"], max(r["area"] for r in medida.regiones))
+
+    def test_no_cuenta_cielo_ni_brillos_ni_puntos_sueltos(self):
+        self.bgr[:, :40] = (240, 240, 235)            # cielo o pared clara, fuera del dosel
+        self.bgr[30:50, 60:80] = (255, 255, 255)      # brillo de la luz en la hoja: blanco puro
+        self.bgr[100:104, 100:104] = (220, 222, 220)  # punto suelto, más chico que el área mínima
+        self.bgr[150:170, 110:130] = (60, 200, 230)   # hoja amarilla: clara pero con color
+        self.assertEqual(oidio.medir(self.bgr, self.dosel, self.cfg).porcentaje, 0.0)
+
+    def test_la_mancha_que_deja_un_hueco_en_el_dosel_igual_se_analiza(self):
+        self.bgr[80:110, 80:110] = (210, 214, 212)
+        self.dosel[80:110, 80:110] = False             # la máscara de vegetación no toma lo blanco
+        self.assertGreater(oidio.medir(self.bgr, self.dosel, self.cfg).porcentaje, 4)
+
+    def test_sin_dosel_no_hay_porcentaje(self):
+        self.assertEqual(oidio.medir(self.bgr, np.zeros((200, 200), bool), self.cfg).porcentaje, 0.0)
+
+    def test_la_hilera_promedia_los_disparos(self):
+        def disparo(pct):
+            return {"confiable": True, "cobertura": 50, "indices": {"ndvi": {"p50": 0.8}},
+                    "oidio": {"porcentaje": pct, "manchas": 1}}
+        self.assertEqual(pipeline.agregar_hilera([disparo(1.0), disparo(4.0)])["oidio"], 2.5)
+        sin = pipeline.agregar_hilera([{"confiable": True, "cobertura": 50, "indices": {"ndvi": {"p50": 0.8}}}])
+        self.assertIsNone(sin["oidio"])
 
 
 class SoloHojasTests(unittest.TestCase):

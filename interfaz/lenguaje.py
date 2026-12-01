@@ -19,6 +19,10 @@ CAUSA_SIMPLE = {
     ResultadoHilera.TipoAlerta.ENFERMEDAD: "Puede ser una enfermedad o plaga en las hojas",
 }
 
+# Causa adicional cuando la foto RGB muestra manchas blancas en las hojas (procesamiento/oidio.py). Se suma a
+# las demás, aunque la hilera esté normal en los índices: el oídio puede verse antes de bajar el verdor.
+OIDIO = "Posibles manchas de oídio detectadas (por confirmar en terreno)"
+
 # Nombre de cada problema en el reporte de tendencia.
 PROBLEMA = {
     ResultadoHilera.TipoAlerta.DEFICIENCIA: "Falta de abono o riego (posible)",
@@ -81,6 +85,16 @@ def causa(resultado):
     return CAUSA_SIMPLE.get(resultado.tipo_alerta, "")
 
 
+def oidio(resultado):
+    """La causa adicional de oídio, si la hilera tuvo manchas blancas sobre el umbral; si no, ""."""
+    return OIDIO if (resultado.motivo or {}).get("oidio") else ""
+
+
+def causas(resultado):
+    """Todas las causas posibles de la hilera: la de la clasificación y, si corresponde, la de oídio."""
+    return [c for c in (causa(resultado), oidio(resultado)) if c]
+
+
 def sin_clasificar(resultado):
     """Por qué no se pudo revisar una hilera, sin hablar de bandas ni de alineación."""
     motivo = resultado.motivo
@@ -95,4 +109,5 @@ def sin_clasificar(resultado):
 
 def explicar(resultado, nivel):
     """Todo lo que muestra una fila del reporte: qué se vio, la causa posible y qué hacer."""
-    return {"observaciones": observaciones(resultado), "causa": causa(resultado), "que_hacer": QUE_HACER[nivel]}
+    return {"observaciones": observaciones(resultado), "causa": causa(resultado), "oidio": oidio(resultado),
+            "que_hacer": QUE_HACER[nivel]}

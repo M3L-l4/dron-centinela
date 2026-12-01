@@ -33,6 +33,9 @@ accion = 0.80                    # HEURÍSTICA [P23]
 observacion = 5.0                # HEURÍSTICA: % del dosel con clorosis o necrosis
 accion = 15.0                    # HEURÍSTICA
 
+[oidio]
+porcentaje_minimo = 2.5          # HEURÍSTICA: % del dosel con manchas blancas para sumar "posibles manchas de oídio" a la causa
+
 [plausibilidad]
 ndvi_min = 0.2                   # HEURÍSTICA: NDVI mediano de la jornada fuera de rango
 ndvi_max = 0.95                  # HEURÍSTICA  -> "revisar calibración o máscara"

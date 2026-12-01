@@ -2,5 +2,6 @@
 como dato técnico.{% endcomment %}
 <ul class="ct-explicacion">{% for o in e.observaciones %}<li>{{ o }}</li>{% endfor %}</ul>
 {% if e.causa %}<p class="ct-explicacion-causa">{{ e.causa }}{% if nivel == "danger" or nivel == "warn" %} (por confirmar){% endif %}.</p>{% endif %}
+{% if e.oidio %}<p class="ct-explicacion-causa">{{ e.oidio }}.</p>{% endif %}
 {% if mostrar_que_hacer %}<p class="ct-explicacion-accion ct-explicacion-accion--{{ nivel }}"><b>Qué hacer:</b> {{ e.que_hacer }}</p>{% endif %}
 {% if ndvi is not None or ndre is not None %}<p class="ct-explicacion-tecnico">Dato técnico: vigor (NDVI) {{ ndvi|floatformat:2|default:"—" }} · verdor (NDRE) {{ ndre|floatformat:2|default:"—" }}</p>{% endif %}

@@ -463,6 +463,19 @@ class InspeccionFocalizadaTests(JornadaFicticia):
         self.assertContains(panel, "ct-indice ct-indice--danger")
         self.assertContains(panel, "Posible diagnóstico e interpretación agronómica")
 
+    def test_oidio_es_una_causa_mas_de_la_hilera(self):
+        ResultadoHilera.objects.filter(hilera__numero=1).update(motivo={
+            "valida": True, "activadas": ["z robusto NDRE"], "oidio": True, "oidio_pct": 3.4,
+            "reglas": [{"regla": "z robusto NDRE", "nivel": "ROJO"}]})
+        panel = self.client.get(reverse("interfaz:zonas"),
+                                {"zona": "A-1", "hilera": 1, "fecha": "2026-10-12", "parcial": 1})
+        causa = {t["clave"]: t for t in panel.context["insp"]["tarjetas"]}["causa"]
+        self.assertEqual(causa["lineas"], ["Puede faltar abono o riego",
+                                           "Posibles manchas de oídio detectadas (por confirmar en terreno)"])
+        self.assertContains(panel, "<p>Posibles manchas de oídio detectadas (por confirmar en terreno)</p>", html=True)
+        tecnico = {t["clave"]: t for t in panel.context["insp"]["tarjetas"]}["tecnico"]
+        self.assertIn("manchas blancas en 3,4 % del dosel (posible oídio)", tecnico["texto"])
+
     def test_ndvi_se_colorea_comparado_con_las_hileras_del_dia(self):
         vuelo = ResultadoHilera.objects.get(hilera__numero=1).vuelo
         for numero, ndvi in ((2, 0.70), (3, 0.71), (4, 0.69), (5, 0.72), (6, 0.70)):

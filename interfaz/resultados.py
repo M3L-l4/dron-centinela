@@ -130,6 +130,8 @@ def _resumen(resultado):
     causa = CAUSA.get(resultado.tipo_alerta, "")
     if causa and causa != "Ninguna":
         partes.append(f"{causa} (por revisar)")
+    if motivo.get("oidio"):
+        partes.append(f"manchas blancas en {decimal(motivo['oidio_pct'], 1)} % del dosel (posible oídio)")
     if motivo.get("referencia_limitada"):
         partes.append("solo daño foliar: menos de 6 hileras ese día para comparar el verdor")
     return " · ".join(partes) or "Sin reglas activadas"
@@ -340,7 +342,7 @@ def _zonas(fecha, actuales, previos):
                 "hilera": peor.hilera.numero,
                 "nivel": nivel(peor),
                 "frases": lenguaje.observaciones(peor),
-                "causa_simple": lenguaje.causa(peor),
+                "causa_simple": lenguaje.causas(peor),
                 "tendencia": _tendencia(peor, previos),
                 "motivo": _resumen(peor) if peor.nivel else motivo_sin_clasificar(peor),
                 "calibracion": peor.get_calibracion_display().lower(),
@@ -368,7 +370,7 @@ def detalle_hilera(fecha, codigo_zona, numero):
         "nivel": n,
         "foto": _foto(actual),
         "frases": lenguaje.observaciones(actual),
-        "causa": lenguaje.causa(actual),
+        "causa": lenguaje.causas(actual),
         "que_hacer": lenguaje.QUE_HACER[n],
         "tendencia": _tendencia(actual, previos),
         "metricas": {"dano_foliar": actual.dano_foliar_pct, "ndvi": actual.ndvi, "ndre": actual.ndre,

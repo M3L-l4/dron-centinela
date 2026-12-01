@@ -10,7 +10,7 @@ import statistics
 
 import numpy as np
 
-from . import alineacion, calibracion, dano_foliar, filas, indices, mascara
+from . import alineacion, calibracion, dano_foliar, filas, indices, mascara, oidio
 from .lectura import leer_banda, leer_rgb, leer_xmp, numero
 from .texto import decimal
 
@@ -136,6 +136,9 @@ def analizar_disparo(archivos, config):
                     for r in dano.regiones]
         resultado["dano"] = {"porcentaje": dano.porcentaje, "regiones": regiones,
                              "etiqueta": dano.etiqueta, "metodo": dano.metodo}
+        if "oidio" in config:
+            blancas = oidio.medir(bgr, dosel, config["oidio"], validos)
+            resultado["oidio"] = {"porcentaje": blancas.porcentaje, "manchas": len(blancas.regiones)}
     resultado["confiable"] = True
     resultado["motivo"] = "; ".join(notas)
     return resultado
@@ -158,4 +161,6 @@ def agregar_hilera(analisis):
     danos = [a["dano"]["porcentaje"] for a in validos if a.get("dano")]
     salida["dano"] = round(statistics.mean(danos), 2) if danos else None
     salida["manchas"] = any(a.get("dano") and a["dano"]["regiones"] for a in validos)
+    blancas = [a["oidio"]["porcentaje"] for a in validos if a.get("oidio")]
+    salida["oidio"] = round(statistics.mean(blancas), 2) if blancas else None
     return salida
