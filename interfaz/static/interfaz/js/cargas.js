@@ -19,6 +19,9 @@
   var modalEl = document.getElementById("modal-confirmar");
   var modal = modalEl && window.bootstrap ? bootstrap.Modal.getOrCreateInstance(modalEl) : null;
   var hayZonas = form.dataset.hayZonas === "1";
+  var resumenEnvio = document.getElementById("resumen-envio");
+  var dropTitulo = document.getElementById("drop-titulo");
+  var examinarTexto = document.getElementById("btn-examinar-texto");
 
   // El origen se detecta por los nombres, igual que en el servidor: si al menos un archivo tiene el
   // nombre que pone el dron, la carga es del dron (JPG o TIF); si no, son fotos de celular o cámara
@@ -139,20 +142,27 @@
       var nombre = document.createElement("p");
       nombre.className = "ct-list-title";
       nombre.textContent = a.file.name;
-      var detalle = document.createElement("p");
+      nombre.title = a.file.name;
+      var detalle = document.createElement("span");
       detalle.className = "ct-list-sub";
       detalle.textContent = tamano(a.file.size);
-      datos.append(nombre, detalle);
+      datos.append(nombre);
       var quitar = document.createElement("button");
       quitar.type = "button";
-      quitar.className = "btn ct-btn ct-btn--icon";
+      quitar.className = "ct-file-quitar";
       quitar.setAttribute("aria-label", "Quitar " + a.file.name);
       quitar.innerHTML = '<svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6 6 18"/></svg>';
       quitar.addEventListener("click", function () {
         archivos.splice(i, 1);
         actualizar();
       });
-      li.append(datos, a.motivo ? badge("danger", a.motivo) : badge("ok", "Lista"), quitar);
+      var estado = a.motivo ? badge("danger", a.motivo) : document.createElement("span");
+      if (!a.motivo) {
+        estado.className = "ct-file-ok";
+        estado.title = "Lista para subir";
+        estado.innerHTML = '<svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span class="visually-hidden">Lista</span>';
+      }
+      li.append(datos, detalle, estado, quitar);
       lista.appendChild(li);
     });
 
@@ -164,7 +174,37 @@
       (rechazados ? " · " + rechazados + (rechazados === 1 ? " rechazada (no se subirá)" : " rechazadas (no se subirán)") : "") +
       (aceptados.length ? " · " + (esDron() ? "Fotos del dron" : "Fotos de celular o cámara común (sin índices)") : "");
     bloqueLista.hidden = archivos.length === 0;
+    // Con fotos elegidas, la zona para soltar se achica y deja espacio a la lista.
+    drop.classList.toggle("ct-drop--compacta", archivos.length > 0);
+    dropTitulo.textContent = archivos.length ? "Arrastra más fotos aquí" : "Arrastra las fotografías del vuelo aquí";
+    examinarTexto.textContent = archivos.length ? "Agregar más" : "Examinar archivos";
+    resumenEnvio.textContent = textoEnvio(aceptados);
     subir.disabled = enviando || aceptados.length === 0 || faltanDatos();
+  }
+
+  // Frase junto al botón Subir: qué se va a subir o qué falta.
+  function textoEnvio(aceptados) {
+    if (!hayZonas) return "Faltan las zonas en la base de datos.";
+    if (!aceptados.length) return "Elige las fotografías para continuar.";
+    var faltan = [];
+    if (!fecha.value) faltan.push("la fecha");
+    if (tipoActual() === "interior") {
+      if (!zona.value) faltan.push("la zona");
+      if (!hilera.value) faltan.push("la hilera");
+    } else if (!sector.value) {
+      faltan.push("el sector de malla");
+    }
+    if (faltan.length) {
+      var lista = faltan.length > 1 ? faltan.slice(0, -1).join(", ") + " y " + faltan[faltan.length - 1] : faltan[0];
+      return "Falta elegir " + lista + ".";
+    }
+    var partes = fecha.value.split("-");
+    var donde = tipoActual() === "interior"
+      ? "zona " + textoOpcion(zona) + ", " + textoOpcion(hilera).toLowerCase()
+      : "sector " + textoOpcion(sector);
+    return "Se subirán " + aceptados.length + (aceptados.length === 1 ? " foto" : " fotos") +
+      (esDron() ? " del dron" : " de celular o cámara") + " del " + partes[2] + "/" + partes[1] + "/" + partes[0] +
+      " · " + donde + ".";
   }
 
   // Errores: los de cada campo van bajo el campo (estilo de Bootstrap); el resto, en la alerta.

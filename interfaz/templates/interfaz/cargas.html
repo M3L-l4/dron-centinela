@@ -22,29 +22,33 @@
   {% with tipo=form.tipo.value|default:"interior" %}
   <form class="ct-card ct-carga" id="form-carga" method="post" enctype="multipart/form-data" novalidate data-hay-zonas="{{ hay_zonas|yesno:'1,0' }}">
     {% csrf_token %}
-    <div class="ct-carga-archivos">
-    <div class="ct-drop" id="zona-drop">
-      <span class="ct-drop-icon"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 17.5H7a4.5 4.5 0 0 1-.7-8.95 6 6 0 0 1 11.6 1.2 3.9 3.9 0 0 1-.4 7.75h-1"/><path d="M12 21v-8.5"/><path d="M8.8 15.2 12 12l3.2 3.2"/></svg></span>
-      <p class="ct-drop-title">Arrastra las fotografías del vuelo aquí</p>
-      <p class="ct-muted">Imágenes del dron (JPG o TIF) o fotos de celular o cámara común (JPG o PNG) · hasta 100 MB cada una</p>
-      <label class="btn btn-primary ct-btn" for="{{ form.imagenes.id_for_label }}" tabindex="0" id="btn-examinar"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5v10A1.5 1.5 0 0 0 5 19h14a1.5 1.5 0 0 0 1.5-1.5V9A1.5 1.5 0 0 0 19 7.5h-7l-2-2.5H5A1.5 1.5 0 0 0 3.5 6.5z"/></svg>Examinar archivos</label>
-      <input class="visually-hidden" type="file" name="{{ form.imagenes.html_name }}" id="{{ form.imagenes.id_for_label }}" multiple accept=".jpg,.jpeg,.tif,.tiff,.png">
-    </div>
-
-    <div id="lista-archivos" class="ct-files" hidden>
-      <div class="ct-files-head">
-        <p class="ct-label" id="resumen-archivos"></p>
-        <button type="button" class="ct-link" id="btn-limpiar">Quitar todos</button>
+    <section class="ct-carga-archivos" aria-labelledby="paso-fotos">
+      <h2 class="ct-paso" id="paso-fotos"><span class="ct-paso-num">1</span>Fotografías del vuelo</h2>
+      <div class="ct-drop" id="zona-drop">
+        <span class="ct-drop-icon"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 17.5H7a4.5 4.5 0 0 1-.7-8.95 6 6 0 0 1 11.6 1.2 3.9 3.9 0 0 1-.4 7.75h-1"/><path d="M12 21v-8.5"/><path d="M8.8 15.2 12 12l3.2 3.2"/></svg></span>
+        <div class="ct-drop-texto">
+          <p class="ct-drop-title" id="drop-titulo">Arrastra las fotografías del vuelo aquí</p>
+          <p class="ct-muted ct-drop-ayuda">Del dron (JPG o TIF) o de celular o cámara común (JPG o PNG) · hasta 100 MB cada una. El origen se detecta solo.</p>
+        </div>
+        <label class="btn btn-primary ct-btn" for="{{ form.imagenes.id_for_label }}" tabindex="0" id="btn-examinar"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5v10A1.5 1.5 0 0 0 5 19h14a1.5 1.5 0 0 0 1.5-1.5V9A1.5 1.5 0 0 0 19 7.5h-7l-2-2.5H5A1.5 1.5 0 0 0 3.5 6.5z"/></svg><span id="btn-examinar-texto">Examinar archivos</span></label>
+        <input class="visually-hidden" type="file" name="{{ form.imagenes.html_name }}" id="{{ form.imagenes.id_for_label }}" multiple accept=".jpg,.jpeg,.tif,.tiff,.png">
       </div>
-      <ul class="ct-list" id="archivos"></ul>
-    </div>
 
-    <div class="alert alert-danger" id="errores" role="alert"{% if not form.imagenes.errors and not form.non_field_errors %} hidden{% endif %}>
-      <ul>{% for e in form.non_field_errors %}<li>{{ e }}</li>{% endfor %}{% for e in form.imagenes.errors %}<li>{{ e }}</li>{% endfor %}</ul>
-    </div>
-    </div>
+      <div id="lista-archivos" class="ct-files" hidden>
+        <div class="ct-files-head">
+          <p class="ct-label" id="resumen-archivos"></p>
+          <button type="button" class="ct-link" id="btn-limpiar">Quitar todos</button>
+        </div>
+        <ul class="ct-list" id="archivos"></ul>
+      </div>
 
-    <div class="ct-form-row">
+      <div class="alert alert-danger" id="errores" role="alert"{% if not form.imagenes.errors and not form.non_field_errors %} hidden{% endif %}>
+        <ul>{% for e in form.non_field_errors %}<li>{{ e }}</li>{% endfor %}{% for e in form.imagenes.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+      </div>
+    </section>
+
+    <section class="ct-form-row" aria-labelledby="paso-datos">
+      <h2 class="ct-paso" id="paso-datos"><span class="ct-paso-num">2</span>Datos del vuelo</h2>
       <div class="ct-form-fila">
         <div class="ct-field">
           <label class="ct-label" for="{{ form.fecha_vuelo.id_for_label }}">Fecha del vuelo</label>
@@ -76,11 +80,15 @@
           <div class="invalid-feedback{% if form.sector.errors %} d-block{% endif %}" data-error="sector">{{ form.sector.errors|join:" " }}</div>
         </div>
       </div>
+
+      <div class="ct-envio">
+        <p class="ct-envio-texto" id="resumen-envio" aria-live="polite">Elige las fotografías para continuar.</p>
         <div class="ct-field ct-form-submit">
           <span class="ct-caption" id="progreso" aria-live="polite"></span>
           <button type="submit" class="btn btn-primary ct-btn" id="btn-subir"{% if not hay_zonas %} disabled{% endif %}><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5"/><path d="M7.5 9.5 12 5l4.5 4.5"/><path d="M4.5 15.5v3A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5v-3"/></svg>Subir</button>
         </div>
-    </div>
+      </div>
+    </section>
   </form>
   {% endwith %}
 
@@ -132,5 +140,5 @@
   </section>
 </main>
 {% endblock %}
-{% block scripts %}<script src="{% static 'interfaz/js/cargas.js' %}?v=2"></script>
+{% block scripts %}<script src="{% static 'interfaz/js/cargas.js' %}?v=3"></script>
 <script src="{% static 'interfaz/js/selector.js' %}?v=2"></script>{% endblock %}

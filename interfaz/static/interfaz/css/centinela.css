@@ -553,27 +553,51 @@ a.ct-chip--sel:hover{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--select)
 .ct-select-hilera{width:124px}
 .ct-select-sector{width:200px}
 .ct-input--fecha{width:180px}
-.ct-carga{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:start;gap:var(--space-5)}
+.ct-carga{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch;gap:var(--space-6)}
+.ct-paso{display:flex;align-items:center;gap:var(--space-2);margin:0;font:var(--text-heading);font-size:15px}
+.ct-paso-num{display:inline-grid;place-items:center;flex:none;width:24px;height:24px;border-radius:50%;background:var(--brand-soft);color:var(--brand);font-size:13px;font-weight:700}
 .ct-carga-archivos{display:flex;flex-direction:column;gap:var(--space-3);min-width:0}
 .ct-carga-archivos > .ct-files,.ct-carga-archivos > .alert{margin:0}
 .ct-carga .ct-drop{min-height:200px}
-.ct-carga .ct-form-row{display:flex;flex-direction:column;flex-wrap:nowrap;gap:var(--space-4);margin:0;padding:0 0 0 var(--space-5);border-top:0;border-left:1px solid var(--border);align-self:stretch}
+.ct-drop-texto{display:flex;flex-direction:column;align-items:center;gap:4px}
+/* Con fotos elegidas, la zona para soltar queda en una franja y deja el espacio a la lista. */
+.ct-carga .ct-drop--compacta{flex-direction:row;justify-content:flex-start;gap:var(--space-3);min-height:0;padding:var(--space-3) var(--space-4);text-align:left}
+.ct-drop--compacta .ct-drop-icon{width:36px;height:36px;margin:0;flex:none}
+.ct-drop--compacta .ct-drop-icon .ct-icon{width:20px;height:20px}
+.ct-drop--compacta .ct-drop-texto{flex:1;align-items:flex-start}
+.ct-drop--compacta .ct-drop-title{font-size:14px}
+.ct-drop--compacta .ct-drop-ayuda{display:none}
+.ct-drop--compacta .ct-btn{margin:0}
+/* Columna de datos: dos campos por fila y el envío al pie, alineado con la lista. */
+.ct-carga .ct-form-row{display:flex;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:var(--space-4);margin:0;padding:0 0 0 var(--space-6);border-top:0;border-left:1px solid var(--border)}
+.ct-carga .ct-form-fila{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-4)}
+.ct-carga .ct-form-fila > [data-bloque=exterior]{grid-column:1/-1}
+.ct-carga .ct-input--fecha,.ct-carga .ct-select-zona,.ct-carga .ct-select-hilera,.ct-carga .ct-select-sector{width:100%}
+.ct-carga .ct-seg{display:flex;width:100%}
+.ct-carga .ct-seg label{flex:1}
+.ct-envio{display:flex;align-items:center;justify-content:space-between;gap:var(--space-4);margin-top:auto;padding:var(--space-3) var(--space-4);background:var(--surface-alt);border:1px solid var(--border);border-radius:var(--radius-md)}
+.ct-envio-texto{margin:0;font-size:14px;color:var(--ink)}
+.ct-carga .ct-envio .ct-form-submit{flex:none;align-self:center;margin:0}
 .ct-form-fila{display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--space-4) var(--space-5)}
 .ct-form-fila > .ct-field{flex:0 1 auto}
-/* La casilla de origen queda centrada con los selectores de su fila. */
-.ct-carga .ct-field--casilla .form-check{display:flex;align-items:center;gap:8px;min-height:38px;margin:0;padding:0}
-.ct-carga .ct-field--casilla .form-check-input{float:none;margin:0}
-.ct-carga .ct-form-submit{align-self:flex-end;margin:calc(-1 * var(--space-2)) 0 0}
 @media (max-width:1023px){
   .ct-carga{grid-template-columns:minmax(0,1fr)}
   .ct-carga .ct-form-row{padding:var(--space-5) 0 0;border-left:0;border-top:1px solid var(--border)}
 }
 .ct-files{margin-top:var(--space-4)}
 .ct-files-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-4);margin-bottom:var(--space-2)}
-.ct-files .ct-list{max-height:264px;overflow-y:auto;padding-right:var(--space-2)}
+.ct-files .ct-list{max-height:320px;overflow-y:auto;padding:0 var(--space-3);border:1px solid var(--border);border-radius:var(--radius-md)}
+.ct-files .ct-file{gap:var(--space-3);padding:7px 0}
+.ct-files .ct-file:first-child{padding-top:7px}
 .ct-file>div{flex:1;min-width:0}
-.ct-file .ct-list-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ct-file .ct-btn--icon{width:36px;height:36px}
+.ct-file .ct-list-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:500}
+.ct-file .ct-list-sub{flex:none}
+.ct-file-ok{display:inline-grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;background:var(--status-ok-soft);color:var(--status-ok)}
+.ct-file-ok .ct-icon{width:14px;height:14px;stroke-width:2.5}
+.ct-file-quitar{display:inline-grid;place-items:center;flex:none;width:28px;height:28px;padding:0;border:0;border-radius:6px;background:none;color:var(--ink-muted);cursor:pointer}
+.ct-file-quitar:hover{background:var(--surface-sunken);color:var(--ink)}
+.ct-file-quitar:focus-visible{outline:3px solid var(--select);outline-offset:1px}
+.ct-file-quitar .ct-icon{width:16px;height:16px}
 .ct-file--rechazado .ct-list-title{color:var(--ink-muted)}
 
 /* Gráfico (Chart.js dibuja en el canvas; los colores los lee de estos tokens) */
@@ -1216,6 +1240,9 @@ td.ct-col-ubicacion{white-space:nowrap!important}
   .ct-filtros--analisis .ct-filtro-hileras{flex-basis:100%}
   .ct-form-fila > .ct-field{flex:1 1 100%}
   .ct-carga .ct-form-submit{align-self:stretch;margin:0}
+  .ct-carga .ct-form-fila{grid-template-columns:minmax(0,1fr)}
+  .ct-envio{flex-direction:column;align-items:stretch}
+  .ct-carga .ct-envio .ct-form-submit{align-self:stretch}
 }
 @media (prefers-reduced-motion:reduce){
   .ct-frame *{transition:none!important}

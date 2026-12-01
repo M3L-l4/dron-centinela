@@ -78,6 +78,7 @@ def validar_imagen(archivo, dron=True):
 class CargaForm(forms.Form):
     fecha_vuelo = forms.DateField(
         label="Fecha del vuelo",
+        error_messages={"required": "Elige la fecha del vuelo."},
         widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
     )
     tipo = forms.ChoiceField(
@@ -118,7 +119,7 @@ class CargaForm(forms.Form):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["fecha_vuelo"].initial = timezone.localdate
+        # Sin fecha por defecto: la elige la persona, para no registrar un vuelo con la fecha de la subida.
         self.fields["fecha_vuelo"].widget.attrs["max"] = timezone.localdate().isoformat()
 
     def full_clean(self):
