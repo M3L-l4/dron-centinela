@@ -1,7 +1,7 @@
 {% comment %}Acordeón «Tendencia del cultivo» de la pestaña Análisis. Los datos son los del reporte de tendencia
 (reportes.tendencia); `sec` trae su formulario (con prefijo «t-»), si está abierto y los filtros del otro acordeón.{% endcomment %}
 {% with r=sec.reporte form=sec.form %}
-<details class="ct-card ct-acordeon" id="tendencia"{% if sec.abierto %} open{% endif %}>
+<details class="ct-card ct-acordeon" id="tendencia"{% if sec.abierto %} open{% endif %} data-recargable>
   <summary class="ct-acordeon-cabeza">
     <span class="ct-kpi-icon"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5h16"/><path d="m4.5 15 4.5-5 4 3 6.5-7.5"/></svg></span>
     <span class="ct-acordeon-titulos">
@@ -49,7 +49,7 @@
         </div>
       </div>
       <div class="ct-filtros-acciones">
-        <a class="btn btn-outline-primary ct-btn" href="{% url 'interfaz:reportes' %}?abrir=tendencia{% for clave, valor in sec.otros %}&amp;{{ clave|urlencode }}={{ valor|urlencode }}{% endfor %}#tendencia">Restablecer</a>
+        <a class="btn btn-outline-primary ct-btn" data-restablecer href="{% url 'interfaz:reportes' %}?abrir=tendencia{% for clave, valor in sec.otros %}&amp;{{ clave|urlencode }}={{ valor|urlencode }}{% endfor %}#tendencia">Restablecer</a>
         <button type="submit" class="btn btn-primary ct-btn ct-filtros-aplicar">Aplicar</button>
       </div>
       {% if form.errors %}<div class="alert alert-danger" role="alert">Revisa los filtros: {% for campo, errores in form.errors.items %}{{ errores|join:" " }} {% endfor %}</div>{% endif %}

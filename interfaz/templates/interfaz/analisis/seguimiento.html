@@ -2,7 +2,7 @@
 seguimiento (reportes.seguimiento); `sec` trae su formulario (con prefijo «s-»), si está abierto y los filtros del otro
 acordeón. Con varias hileras se ve una a la vez con pestañas (analisis.js); sin JavaScript se ven todas.{% endcomment %}
 {% with r=sec.reporte form=sec.form %}
-<details class="ct-card ct-acordeon" id="seguimiento"{% if sec.abierto %} open{% endif %}>
+<details class="ct-card ct-acordeon" id="seguimiento"{% if sec.abierto %} open{% endif %} data-recargable>
   <summary class="ct-acordeon-cabeza">
     <span class="ct-kpi-icon"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h13"/><path d="m13.5 4.5 3.5 3.5-3.5 3.5"/><path d="M20 16H7"/><path d="m10.5 12.5-3.5 3.5 3.5 3.5"/></svg></span>
     <span class="ct-acordeon-titulos">

@@ -12,6 +12,14 @@ piso_mad_frac = 0.01             # HEURÍSTICA: MAD mínima = 1 % de la mediana
 observacion = -2.0               # HEURÍSTICA
 accion = -3.5                    # [IH93] convención para datos atípicos
 
+[z_ndvi]
+# Solo para colorear el NDVI en la ficha de la hilera (Zonas): NO interviene en la clasificación.
+# Igual que el NDRE, se compara con las demás hileras de la jornada (z robusto).
+constante = 0.6745               # [IH93]
+piso_mad_frac = 0.01             # HEURÍSTICA: MAD mínima = 1 % de la mediana
+observacion = -2.0               # HEURÍSTICA: mismos cortes que el NDRE
+accion = -3.5                    # [IH93] convención para datos atípicos
+
 [suficiencia]
 percentil = 90                   # HEURÍSTICA inspirada en el índice de suficiencia de N [SENS24]
 observacion = 0.95               # HEURÍSTICA [SENS24]

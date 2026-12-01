@@ -36,6 +36,15 @@
     select.classList.add("ct-select-nativo");
     select.tabIndex = -1;
     select.setAttribute("aria-hidden", "true");
+    // El menú se abre siempre hacia abajo, aunque quede poco espacio (sin voltearse hacia arriba).
+    bootstrap.Dropdown.getOrCreateInstance(boton, {
+      popperConfig: function (config) {
+        return Object.assign({}, config, {
+          placement: "bottom-start",
+          modifiers: (config.modifiers || []).concat([{ name: "flip", enabled: false }])
+        });
+      }
+    });
     var etiqueta = document.querySelector('label[for="' + select.id + '"]');
     if (etiqueta) etiqueta.htmlFor = boton.id;
 

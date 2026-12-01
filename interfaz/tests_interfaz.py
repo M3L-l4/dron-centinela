@@ -134,7 +134,7 @@ class InicioReportesTests(JornadaFicticia):
         inicio = self.client.get(reverse("interfaz:inicio"))
         self.assertEqual(inicio.context["imagenes"], 1)
         panel = self.client.get(reverse("interfaz:zonas"), {"zona": "A-2", "parcial": "1"})
-        self.assertContains(panel, "<dt>Disparos analizados</dt><dd>0</dd>", html=False)
+        self.assertContains(panel, "<dd>0 disparos</dd>", html=False)
 
     def test_estado_de_ultimos_analisis_sale_del_vuelo(self):
         inicio = self.client.get(reverse("interfaz:inicio"))
@@ -348,10 +348,12 @@ class BotonesDeLaZonaTests(JornadaFicticia):
     def test_zona_inexistente(self):
         self.assertEqual(self.client.get(reverse("interfaz:zona_imagenes", args=["Z-9"])).status_code, 404)
 
-    def test_las_hileras_del_panel_se_pueden_elegir(self):
-        panel = self.client.get(reverse("interfaz:zonas"), {"zona": "A-1", "fecha": "2026-10-12", "parcial": 1})
-        self.assertContains(panel, 'href="?zona=A-1&amp;hilera=1&amp;fecha=2026-10-12"')
-        self.assertContains(panel, 'data-hilera="6"')
+    def test_las_hileras_de_la_zona_se_pueden_elegir(self):
+        # Van debajo del mapa (#hileras-zona), no en el panel.
+        pagina = self.client.get(reverse("interfaz:zonas"), {"zona": "A-1", "fecha": "2026-10-12"})
+        self.assertContains(pagina, 'id="hileras-zona"')
+        self.assertContains(pagina, 'href="?zona=A-1&amp;hilera=1&amp;fecha=2026-10-12"')
+        self.assertContains(pagina, "Hileras zona A-1")
 
     def test_panel_de_una_hilera(self):
         panel = self.client.get(reverse("interfaz:zonas"),
@@ -362,7 +364,9 @@ class BotonesDeLaZonaTests(JornadaFicticia):
         self.assertContains(panel, "Revisar hoy en terreno.")
         self.assertContains(panel, "Nueva en este vuelo")
         self.assertNotContains(panel, "Toda la zona")
-        self.assertContains(panel, 'aria-current="true">1</a>')
+        pagina = self.client.get(reverse("interfaz:zonas"), {"zona": "A-1", "hilera": 1, "fecha": "2026-10-12"})
+        self.assertContains(pagina, 'aria-current="true">1</a>')
+        self.assertContains(pagina, "Estado hilera seleccionada (1):")
         # Los botones quedan solo para esa hilera.
         self.assertContains(panel, 'href="/zonas/A-1/imagenes/?fecha=2026-10-12&amp;hilera=1"')
         pk = Hilera.objects.get(zona__nombre="A-1", numero=1).pk
@@ -428,3 +432,66 @@ class BotonesDeLaZonaTests(JornadaFicticia):
         Vuelo.objects.filter(fecha=date(2026, 10, 5)).delete()
         panel = self.client.get(reverse("interfaz:zonas"), {"zona": "A-1", "parcial": 1})
         self.assertContains(panel, "Hace falta un vuelo anterior procesado")
+
+
+class InspeccionFocalizadaTests(JornadaFicticia):
+    """Columna derecha de Zonas: índices coloreados según las reglas del día y diagnóstico en palabras simples."""
+
+    def setUp(self):
+        super().setUp()
+        vuelo = self.vuelo("A-1")
+        self.resultado(vuelo, 1, "ROJO", {
+            "valida": True, "activadas": ["z robusto NDRE"],
+            "reglas": [{"regla": "z robusto NDRE", "nivel": "ROJO"}, {"regla": "suficiencia NDRE", "nivel": "AMARILLO"},
+                       {"regla": "daño foliar %", "nivel": "VERDE"}]})
+        ResultadoHilera.objects.filter(vuelo=vuelo).update(tipo_alerta="DEFICIENCIA")
+
+    def test_indices_y_diagnostico_de_la_hilera(self):
+        panel = self.client.get(reverse("interfaz:zonas"),
+                                {"zona": "A-1", "hilera": 1, "fecha": "2026-10-12", "parcial": 1})
+        insp = panel.context["insp"]
+        self.assertEqual(insp["tonos"], {"ndre": "danger", "dano_foliar": "ok"})
+        self.assertEqual(insp["estres"], "Alto")
+        tarjetas = {t["clave"]: t for t in insp["tarjetas"]}
+        # Una tarjeta por dato real (la comparación dice que no hay vuelo anterior, que también es un dato real).
+        self.assertEqual(list(tarjetas), ["estres", "visto", "causa", "pauta", "previo", "tecnico"])
+        self.assertEqual(tarjetas["causa"]["texto"], "Puede faltar abono o riego")
+        self.assertEqual(tarjetas["visto"]["texto"], "Las hojas están menos verdes que en el resto de las hileras.")
+        self.assertIn("NDRE bajo", tarjetas["tecnico"]["texto"])
+        self.assertIn("Posible deficiencia nutricional", tarjetas["tecnico"]["texto"])
+        self.assertEqual(tarjetas["tecnico"]["tag"], "Calibración relativa")
+        self.assertContains(panel, "ct-indice ct-indice--danger")
+        self.assertContains(panel, "Posible diagnóstico e interpretación agronómica")
+
+    def test_ndvi_se_colorea_comparado_con_las_hileras_del_dia(self):
+        vuelo = ResultadoHilera.objects.get(hilera__numero=1).vuelo
+        for numero, ndvi in ((2, 0.70), (3, 0.71), (4, 0.69), (5, 0.72), (6, 0.70)):
+            self.resultado(vuelo, numero, "VERDE")
+            ResultadoHilera.objects.filter(vuelo=vuelo, hilera__numero=numero).update(ndvi=ndvi)
+
+        def tono(numero, ndvi):
+            ResultadoHilera.objects.filter(vuelo=vuelo, hilera__numero=numero).update(ndvi=ndvi)
+            panel = self.client.get(reverse("interfaz:zonas"),
+                                    {"zona": "A-1", "hilera": numero, "fecha": "2026-10-12", "parcial": 1})
+            return panel.context["insp"]["tonos"].get("ndvi")
+
+        # Mediana 0,70 y MAD 0,01: z = 0,6745·(x − 0,70)/0,01.
+        self.assertEqual(tono(1, 0.40), "danger")   # muy bajo (z ≤ −3,5)
+        self.assertEqual(tono(1, 0.66), "warn")     # bajo (−3,5 < z ≤ −2)
+        self.assertEqual(tono(1, 0.70), "ok")
+        self.assertEqual(tono(3, 0.71), "ok")
+
+    def test_ndvi_sin_hileras_suficientes_no_se_colorea(self):
+        panel = self.client.get(reverse("interfaz:zonas"),
+                                {"zona": "A-1", "hilera": 1, "fecha": "2026-10-12", "parcial": 1})
+        self.assertNotIn("ndvi", panel.context["insp"]["tonos"])
+
+    def test_hilera_sin_vuelo_anterior(self):
+        panel = self.client.get(reverse("interfaz:zonas"),
+                                {"zona": "A-1", "hilera": 2, "fecha": "2026-10-12", "parcial": 1})
+        self.assertEqual(panel.context["insp"]["estres"], "Sin datos")
+        self.assertContains(panel, "Sin datos suficientes para saber si la hilera tiene estrés.")
+        # No se inventan tarjetas: sin resultado no hay causa, comparación ni detalle técnico.
+        claves = [t["clave"] for t in panel.context["insp"]["tarjetas"]]
+        self.assertEqual(claves, ["estres", "visto", "pauta"])
+

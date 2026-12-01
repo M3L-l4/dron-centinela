@@ -545,8 +545,8 @@ class AnalisisTests(JornadaFicticia):
 
     def test_acordeones_cerrados_por_defecto(self):
         respuesta = self.client.get(reverse("interfaz:reportes"))
-        self.assertContains(respuesta, '<details class="ct-card ct-acordeon" id="tendencia">', html=False)
-        self.assertContains(respuesta, '<details class="ct-card ct-acordeon" id="seguimiento">', html=False)
+        self.assertContains(respuesta, '<details class="ct-card ct-acordeon" id="tendencia" data-recargable>', html=False)
+        self.assertContains(respuesta, '<details class="ct-card ct-acordeon" id="seguimiento" data-recargable>', html=False)
         # El seguimiento ya trae por defecto las hileras en alerta del último vuelo.
         tarjetas = respuesta.context["seguimiento"]["reporte"]["tarjetas"]
         self.assertEqual([t["hilera"] for t in tarjetas], [1, 2])

@@ -1,8 +1,9 @@
-{% load centinela %}{% comment %}Una zona del mapa de la casa sombra con sus 6 hileras. En el tramo sur el título va abajo, junto al
-pasillo opuesto, como en la planta real.{% endcomment %}
+{% load centinela %}{% comment %}Una zona del mapa de la casa sombra con sus 6 hileras como barras del color de su estado. En el tramo
+sur el título va abajo, junto al pasillo opuesto, como en la planta real. «Zona» y la pestaña «Activa» solo se ven
+en la zona elegida (CSS, para que zonas.js no tenga que reescribir el texto).{% endcomment %}
 <a class="zone ct-zona ct-zona--{{ z.tramo }}" href="?zona={{ z.codigo }}{% if fecha_param %}&amp;fecha={{ fecha_param }}{% endif %}" data-zona="{{ z.codigo }}" aria-label="Zona {{ z.codigo }} · {{ z.nivel|texto_nivel }}"{% if z.seleccionada %} aria-current="true"{% endif %}>
-  <span class="ct-zona-head"><span class="zone-label{% if z.seleccionada %} zone-label--sel{% endif %}">Zona {{ z.codigo }}</span><span class="ct-zona-hil">Hil. {{ z.primera }}–{{ z.ultima }}</span></span>
+  <span class="ct-zona-head"><span class="zone-label{% if z.seleccionada %} zone-label--sel{% endif %}"><span class="ct-zona-pre">Zona </span>{{ z.codigo }}</span><span class="ct-zona-hil">{{ z.primera }}–{{ z.ultima }}</span></span>
   <span class="ct-zona-hileras">
-    {% for h in z.hileras %}<span class="ct-hilera ct-hilera--{{ h.nivel }}" data-hilera="{{ h.numero }}" title="Hilera {{ h.numero }} · {{ h.nivel|texto_nivel }}"{% if z.seleccionada and hilera_sel.numero == h.numero %} aria-current="true"{% endif %}><span class="ct-hilera-num">{{ h.numero }}</span>{% if h.nivel == "warn" %}<svg class="ct-icon ct-hilera-icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 21 19.5H3z"/><path d="M12 10v4.5"/><path d="M12 17v.01"/></svg>{% elif h.nivel == "danger" %}<svg class="ct-icon ct-hilera-icono" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V13"/><path d="M12 16v.01"/></svg>{% endif %}<span class="ct-hilera-cod">H{{ h.numero }}</span></span>{% endfor %}
+    {% for h in z.hileras %}<span class="ct-hilera ct-hilera--{{ h.nivel }}" data-hilera="{{ h.numero }}" title="Hilera {{ h.numero }} · {{ h.nivel|texto_nivel }}"{% if z.seleccionada and hilera_sel.numero == h.numero %} aria-current="true"{% endif %}><span class="visually-hidden">Hilera {{ h.numero }}</span></span>{% endfor %}
   </span>
 </a>

@@ -92,14 +92,14 @@ class CargaForm(forms.Form):
         label="Zona",
         queryset=Zona.objects.all(),
         required=False,
-        empty_label="Elige una zona",
+        empty_label="Elige",
         widget=forms.Select(attrs={"class": "form-select ct-select-zona"}),
     )
     hilera = forms.ModelChoiceField(
         label="Hilera",
         queryset=Hilera.objects.select_related("zona"),
         required=False,
-        empty_label="Elige una hilera",
+        empty_label="Elige",
         widget=SelectHilera(attrs={"class": "form-select ct-select-hilera"}),
     )
     sector = forms.ModelChoiceField(

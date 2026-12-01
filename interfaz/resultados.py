@@ -15,6 +15,8 @@ from django.conf import settings
 from django.db.models import Count, Q
 from django.urls import reverse
 
+from procesamiento.clasificacion import z_robusto
+from procesamiento.config import cargar_umbrales
 from procesamiento.texto import decimal
 
 from . import lenguaje
@@ -30,8 +32,49 @@ CAUSA = {
 }
 
 
+# Reglas de la clasificación (procesamiento/clasificacion.py) que evalúan cada índice de la ficha de una hilera.
+REGLAS_INDICE = {
+    "dano_foliar": ("daño foliar %",),
+    "ndre": ("z robusto NDRE", "suficiencia NDRE", "cambio NDRE neto de tendencia"),
+}
+
+
 def nivel(resultado):
     return NIVEL.get(resultado.nivel, "sin")
+
+
+def tono_ndvi(resultado, del_dia):
+    """Color del NDVI en la ficha: el NDVI no tiene regla en la clasificación, así que se compara igual que el NDRE,
+    con las demás hileras clasificadas de la jornada (z robusto, umbrales [z_ndvi]): "danger" si es muy bajo, "warn"
+    si es bajo y "ok" si es normal. Sin hileras suficientes para comparar, o sin NDVI, queda sin color. No cambia
+    el nivel de la hilera."""
+    if resultado.ndvi is None or resultado.nivel is None:
+        return None
+    umbrales = cargar_umbrales()
+    valores = [r.ndvi for r in del_dia if r.ndvi is not None and r.nivel is not None]
+    if len(valores) < int(umbrales["referencia"]["min_hileras_validas"]):
+        return None
+    cortes = umbrales["z_ndvi"]
+    _, mediana, mad = z_robusto(valores, cortes)
+    z = float(cortes["constante"]) * (resultado.ndvi - mediana) / mad
+    if z <= float(cortes["accion"]):
+        return "danger"
+    if z <= float(cortes["observacion"]):
+        return "warn"
+    return "ok"
+
+
+def tonos_indices(resultado):
+    """Color de cada índice de la ficha según las reglas que lo evaluaron ese día: "ok" si ninguna se activó y
+    "warn" o "danger" según la más grave. No hay umbrales absolutos (se compara con las demás hileras del día), así
+    que un índice sin regla queda sin color (el NDVI se colorea aparte, con tono_ndvi)."""
+    reglas = (resultado.motivo or {}).get("reglas", [])
+    tonos = {}
+    for indice, nombres in REGLAS_INDICE.items():
+        niveles = [NIVEL.get(r.get("nivel"), "ok") for r in reglas if r.get("regla") in nombres]
+        if niveles:
+            tonos[indice] = max(niveles, key=GRAVEDAD.get)
+    return tonos
 
 
 def _procesados():
@@ -295,6 +338,10 @@ def _zonas(fecha, actuales, previos):
             entrada["foto"] = _foto(peor)
             entrada["detalle"] = {
                 "hilera": peor.hilera.numero,
+                "nivel": nivel(peor),
+                "frases": lenguaje.observaciones(peor),
+                "causa_simple": lenguaje.causa(peor),
+                "tendencia": _tendencia(peor, previos),
                 "motivo": _resumen(peor) if peor.nivel else motivo_sin_clasificar(peor),
                 "calibracion": peor.get_calibracion_display().lower(),
                 "causa": CAUSA.get(peor.tipo_alerta, "Sin clasificar"),
@@ -308,13 +355,14 @@ def _zonas(fecha, actuales, previos):
 
 def detalle_hilera(fecha, codigo_zona, numero):
     """Lo que se vio en una hilera de la zona en la jornada de `fecha`, o None si no se fotografió."""
-    actual = next((r for r in resultados_de(fecha)
-                   if r.hilera.zona.nombre == codigo_zona and r.hilera.numero == numero), None)
+    del_dia = resultados_de(fecha)
+    actual = next((r for r in del_dia if r.hilera.zona.nombre == codigo_zona and r.hilera.numero == numero), None)
     if actual is None:
         return None
     anteriores = [f for f in fechas_jornadas() if f < fecha]
     previos = {r.hilera_id: r for r in resultados_de(anteriores[0])} if anteriores else {}
     n = nivel(actual)
+    previo = previos.get(actual.hilera_id)
     return {
         "numero": numero,
         "nivel": n,
@@ -325,6 +373,8 @@ def detalle_hilera(fecha, codigo_zona, numero):
         "tendencia": _tendencia(actual, previos),
         "metricas": {"dano_foliar": actual.dano_foliar_pct, "ndvi": actual.ndvi, "ndre": actual.ndre,
                      "imagenes": actual.n_disparos},
+        "tonos": {**tonos_indices(actual), **({"ndvi": t} if (t := tono_ndvi(actual, del_dia)) else {})},
+        "fecha_previa": previo.vuelo.fecha if previo else None,
         "motivo": _resumen(actual) if actual.nivel else motivo_sin_clasificar(actual),
         "calibracion": actual.get_calibracion_display().lower(),
         "advertencias": actual.motivo.get("advertencias", []),

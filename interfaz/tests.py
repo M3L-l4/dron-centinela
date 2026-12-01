@@ -154,7 +154,7 @@ class PantallasTests(TestCase):
     def test_zonas_parcial_devuelve_solo_el_panel(self):
         respuesta = self.client.get(reverse("interfaz:zonas"), {"zona": "B-1", "parcial": "1"})
         self.assertContains(respuesta, "Zona B-1</h2>")
-        self.assertContains(respuesta, "Hileras 1 a 6 · tramo sur")
+        self.assertContains(respuesta, "Hileras 1 a 6 · Tramo sur")
         self.assertNotContains(respuesta, "<html")
 
     def test_zona_desconocida_usa_la_inicial(self):
@@ -272,7 +272,7 @@ class CargasTests(TestCase):
 
     def test_selectores_leen_de_la_base_de_datos(self):
         respuesta = self.client.get(reverse("interfaz:cargas"))
-        self.assertContains(respuesta, "Elige una hilera")
+        self.assertContains(respuesta, ">Elige</option>", count=2)
         self.assertNotContains(respuesta, "Todas las hileras de la zona")
         self.assertContains(respuesta, f'<option value="{self.h15_s.pk}" data-zona="{self.b3.pk}">Hilera 15</option>', html=True)
         self.assertContains(respuesta, f'<option value="{self.techo3.pk}">TECHO-3</option>', html=True)

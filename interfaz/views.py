@@ -291,6 +291,86 @@ def _hilera_elegida(request, zona, datos):
     return {**detalle, "numero": numero, "foto": _foto(detalle["foto"], numero)}
 
 
+# Inspección focalizada: el nivel de estrés en palabras (badge del índice y su interpretación).
+ESTRES = {"danger": "Alto", "warn": "Moderado", "ok": "Bajo", "sin": "Sin datos"}
+INTERPRETACION_ESTRES = {
+    "danger": "La hilera se ve claramente peor que el resto de la casa sombra: el problema ya es marcado.",
+    "warn": "La hilera se ve algo peor que el resto de la casa sombra: todavía es leve, pero conviene vigilarla.",
+    "ok": "La hilera se ve igual que el resto de la casa sombra: no hay señales de estrés.",
+    "sin": "Sin datos suficientes para saber si la hilera tiene estrés.",
+}
+
+
+def _tarjetas(nivel, interpretacion, frases="", causa="", que_hacer="", tendencia="", fechas_previo=None,
+              motivo="", calibracion="", advertencias=()):
+    """Tarjetas de «Posible diagnóstico»: el nivel de estrés y, después, una por cada dato real que haya (sin
+    inventar ni rellenar los que falten)."""
+    tarjetas = [{"clave": "estres", "titulo": "Nivel de estrés", "texto": interpretacion, "tag": ESTRES[nivel]}]
+    if frases:
+        tarjetas.append({"clave": "visto", "titulo": "Qué se vio", "texto": frases})
+    if causa:
+        tarjetas.append({"clave": "causa", "titulo": "Posible causa", "texto": causa, "tag": "Por confirmar en terreno"})
+    if que_hacer:
+        tarjetas.append({"clave": "pauta", "titulo": "Qué hacer", "texto": que_hacer})
+    if tendencia:
+        tarjetas.append({"clave": "previo", "titulo": "Comparado con el vuelo anterior", "texto": tendencia,
+                         "fechas": fechas_previo})
+    if motivo:
+        tarjetas.append({"clave": "tecnico", "titulo": "Detalle técnico", "texto": motivo,
+                         "tag": f"Calibración {calibracion}" if calibracion else ""})
+    for aviso in advertencias:
+        tarjetas.append({"clave": "advertencia", "titulo": "Advertencia", "texto": aviso})
+    return tarjetas
+
+
+def _inspeccion(zona, hilera, datos):
+    """Lo que muestra la columna derecha de Zonas, de la hilera elegida o, si no se eligió, de toda la zona."""
+    if zona is None:
+        return None
+    tramo = zona["tramo"].capitalize()
+    if hilera:
+        nivel = hilera["nivel"]
+        previa = hilera.get("fecha_previa")
+        return {
+            "titulo": f"Hilera {hilera['numero']}", "sub": f"Zona {zona['codigo']} · {tramo}", "nivel": nivel,
+            "foto": hilera["foto"], "metricas": hilera.get("metricas", {}), "tonos": hilera.get("tonos", {}),
+            "estres": ESTRES[nivel],
+            "tarjetas": _tarjetas(
+                nivel, INTERPRETACION_ESTRES[nivel], " ".join(hilera.get("frases", [])), hilera.get("causa", ""),
+                hilera.get("que_hacer", ""), hilera.get("tendencia", ""), (previa, datos["vuelo"]) if previa else None,
+                hilera.get("motivo", ""), hilera.get("calibracion", ""), hilera.get("advertencias", [])),
+        }
+    nivel = zona["nivel"]
+    detalle = zona.get("detalle") or {}
+    clasificadas = [h for h in zona["hileras"] if h["nivel"] != "sin"]
+    con_problemas = [h for h in clasificadas if h["nivel"] in ("warn", "danger")]
+    if not clasificadas:
+        interpretacion = "Sin datos suficientes para saber si la zona tiene estrés."
+    elif con_problemas:
+        n = len(con_problemas)
+        interpretacion = (f"{n} de {len(zona['hileras'])} hileras de la zona se ve{'n' if n != 1 else ''} peor que el "
+                          "resto de la casa sombra" + (", al menos una de forma marcada." if nivel == "danger"
+                                                       else "; todavía es leve, pero conviene vigilarlas."))
+    else:
+        interpretacion = "Las hileras de la zona se ven igual que el resto de la casa sombra: no hay señales de estrés."
+    # El resto de las tarjetas son de la hilera más afectada de la zona, y lo dicen.
+    h = f"Hilera {detalle['hilera']}: " if detalle else ""
+    problema = detalle.get("nivel") in ("warn", "danger")
+    return {
+        "titulo": f"Zona {zona['codigo']}", "sub": f"Hileras {zona['primera']} a {zona['ultima']} · {tramo}",
+        "nivel": nivel, "foto": zona["foto"], "metricas": zona.get("metricas", {}), "tonos": {}, "zona": True,
+        "estres": ESTRES[nivel],
+        "tarjetas": _tarjetas(
+            nivel, interpretacion,
+            h + " ".join(detalle["frases"]) if problema and detalle.get("frases") else "",
+            h + detalle["causa_simple"] if detalle.get("causa_simple") else "",
+            lenguaje.QUE_HACER[nivel],
+            h + detalle["tendencia"][:1].lower() + detalle["tendencia"][1:] if detalle.get("tendencia") else "",
+            None, h + detalle["motivo"] if detalle.get("motivo") else "", detalle.get("calibracion", ""),
+            detalle.get("advertencias", [])),
+    }
+
+
 def _acciones_zona(zona, datos, numero=None):
     """Enlaces de los botones del panel: las imágenes del vuelo y la comparación con el vuelo anterior (el
     seguimiento de la pestaña Análisis), de toda la zona o de la hilera `numero`. Con datos de ejemplo no hay qué comparar."""
@@ -360,6 +440,7 @@ def zonas(request):
             or (_zona(datos["zonas"][0]["codigo"], datos) if datos["zonas"] else None))
     hilera = _hilera_elegida(request, zona, datos)
     contexto = {"seccion": "zonas", "zona": zona, "hilera_sel": hilera, "datos_demo": datos["demo"],
+                "insp": _inspeccion(zona, hilera, datos), "vuelo": datos["vuelo"],
                 **_acciones_zona(zona, datos, hilera["numero"] if hilera else None),
                 **_contexto_vuelo(request, datos, zona["codigo"] if zona else None)}
     if request.GET.get("parcial"):

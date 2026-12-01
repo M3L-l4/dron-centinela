@@ -17,32 +17,26 @@
   {% include "interfaz/parciales/aviso_vuelo.html" %}
 
   <div class="ct-layout ct-layout--zona">
-    <section class="ct-card">
-      <div class="ct-card-head">
-        <div>
-          <h2 class="ct-card-title"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4M9 20V4M14 20V4M19 20V4"/></svg>Casa sombra · {{ mapa|length }} zonas, 24 hileras</h2>
-          <p class="ct-card-sub">Vista en planta con el estado de cada hilera</p>
-        </div>
-        <div class="ct-legend ct-legend--chips" aria-label="Niveles de alerta">
-          <span class="ct-legend-item"><i class="ct-swatch ct-swatch--ok"></i>Normal</span>
-          <span class="ct-legend-item"><i class="ct-swatch ct-swatch--warn"></i>Observación</span>
-          <span class="ct-legend-item"><i class="ct-swatch ct-swatch--danger"></i>Acción inmediata</span>
-        </div>
+    <section class="ct-card ct-zonas-mapa">
+      <div class="ct-leyenda-estados" aria-label="Estados de las hileras">
+        <span class="ct-estado ct-estado--ok">Normal</span>
+        <span class="ct-estado ct-estado--warn">Observación</span>
+        <span class="ct-estado ct-estado--danger">Acción inmediata</span>
+        <span class="ct-estado ct-estado--sin">Sin clasificar</span>
       </div>
       <nav class="ct-mapa" id="mapa-zonas" data-fecha="{{ fecha_param }}" aria-label="Mapa de la casa sombra por hileras">
-        <p class="ct-mapa-tramo"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 6 20l6-3.5 6 3.5z"/></svg>Tramo norte</p>
+        <p class="ct-mapa-tramo"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 6 20l6-3.5 6 3.5z"/></svg>Tramo norte (viento costero)</p>
         <div class="ct-mapa-fila">{% for z in mapa_norte %}{% include "interfaz/parciales/zona_mapa.html" %}{% endfor %}</div>
-        <div class="ct-mapa-pasillo"><span class="ct-mapa-acceso"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20.5V4.5a1 1 0 0 1 1-1h9v17"/><path d="M15 3.5l4 1.5v15l-4 .5"/><path d="M12 12h.01"/></svg>Acceso</span><span class="ct-mapa-pasillo-texto">Pasillo central</span><span></span></div>
+        <div class="ct-mapa-pasillo"><span class="ct-mapa-acceso"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20.5V4.5a1 1 0 0 1 1-1h9v17"/><path d="M15 3.5l4 1.5v15l-4 .5"/><path d="M12 12h.01"/></svg>Acceso</span><span class="ct-mapa-pasillo-texto">••• Pasillo central de manejo •••</span><span></span></div>
         <div class="ct-mapa-fila">{% for z in mapa_sur %}{% include "interfaz/parciales/zona_mapa.html" %}{% endfor %}</div>
-        <p class="ct-mapa-tramo">Tramo sur</p>
       </nav>
-      <p class="ct-card-foot"><span>Toca una zona o una hilera para ver su detalle. El borde azul marca lo seleccionado.</span></p>
+      <div class="ct-selector-hileras" id="hileras-zona">{% include "interfaz/parciales/hileras_zona.html" %}</div>
     </section>
-    <aside class="ct-card ct-aside--zona" id="panel-zona" aria-live="polite">
+    <aside class="ct-card ct-inspeccion" id="panel-zona" aria-live="polite">
       {% if zona %}{% include "interfaz/parciales/panel_zona.html" %}{% else %}<p class="ct-caption">No hay zonas en la base de datos. Ejecuta <code>python manage.py cargar_demo</code>.</p>{% endif %}
     </aside>
   </div>
 </main>
 {% endblock %}
 {% block scripts %}<script src="{% static 'interfaz/js/zoom.js' %}?v=4"></script>
-<script src="{% static 'interfaz/js/zonas.js' %}?v=3"></script>{% endblock %}
+<script src="{% static 'interfaz/js/zonas.js' %}?v=4"></script>{% endblock %}

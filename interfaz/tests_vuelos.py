@@ -243,8 +243,11 @@ class ProcesarVuelosTests(MediaTemporal):
         self.assertContains(inicio, "Primera jornada procesada")
         self.assertEqual(len(inicio.context["alertas"]), 2)
         zona = self.client.get(reverse("interfaz:zonas"), {"zona": "A-3", "parcial": "1"})
-        self.assertContains(zona, "Calibración: relativa")
-        self.assertContains(zona, "Posible causa por revisar")
+        self.assertContains(zona, "Calibración relativa")
+        self.assertContains(zona, "Posible causa")
+        # La causa va en palabras simples; el detalle técnico (índices y conclusión) en su propia tarjeta.
+        self.assertContains(zona, "Puede faltar abono o riego")
+        self.assertContains(zona, "Detalle técnico")
         self.assertContains(zona, "Posible deficiencia nutricional")
         self.assertContains(zona, "/media/miniaturas/")
         cultivo = self.client.get(reverse("interfaz:reportes")).context["cultivo"]

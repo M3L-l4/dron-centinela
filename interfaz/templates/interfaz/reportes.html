@@ -15,7 +15,7 @@
   <section class="ct-card"><div class="ct-vacio"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16"/><path d="M7 20v-6"/><path d="M12 20V6"/><path d="M17 20v-9"/></svg><p class="ct-list-title">Todavía no hay vuelos interiores procesados</p><p class="ct-caption">El análisis usa solo datos reales: sube un vuelo interior en Carga de imágenes y espera a que se procese.</p></div></section>
   {% else %}
   {% with t=tendencia.reporte s=seguimiento.reporte %}
-  <section class="ct-kpis" aria-label="Resumen del análisis">
+  <section class="ct-kpis" id="analisis-kpis" aria-label="Resumen del análisis" data-recargable>
     <div class="ct-card ct-kpi">
       <div class="ct-kpi-top">
         <span class="ct-kpi-icon ct-kpi-icon--warn"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 21 19.5H3z"/><path d="M12 10v4.5"/><path d="M12 17v.01"/></svg></span>
@@ -71,5 +71,5 @@
   {% endif %}
 </main>
 {% endblock %}
-{% block scripts %}<script src="{% static 'interfaz/js/reportes_filtros.js' %}?v=3"></script>
-<script src="{% static 'interfaz/js/analisis.js' %}"></script>{% endblock %}
+{% block scripts %}<script src="{% static 'interfaz/js/reportes_filtros.js' %}?v=4"></script>
+<script src="{% static 'interfaz/js/analisis.js' %}?v=2"></script>{% endblock %}

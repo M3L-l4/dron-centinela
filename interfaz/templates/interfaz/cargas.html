@@ -20,8 +20,9 @@
   {% endif %}
 
   {% with tipo=form.tipo.value|default:"interior" %}
-  <form class="ct-card" id="form-carga" method="post" enctype="multipart/form-data" novalidate data-hay-zonas="{{ hay_zonas|yesno:'1,0' }}">
+  <form class="ct-card ct-carga" id="form-carga" method="post" enctype="multipart/form-data" novalidate data-hay-zonas="{{ hay_zonas|yesno:'1,0' }}">
     {% csrf_token %}
+    <div class="ct-carga-archivos">
     <div class="ct-drop" id="zona-drop">
       <span class="ct-drop-icon"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 17.5H7a4.5 4.5 0 0 1-.7-8.95 6 6 0 0 1 11.6 1.2 3.9 3.9 0 0 1-.4 7.75h-1"/><path d="M12 21v-8.5"/><path d="M8.8 15.2 12 12l3.2 3.2"/></svg></span>
       <p class="ct-drop-title">Arrastra las fotografías del vuelo aquí</p>
@@ -42,9 +43,10 @@
     <div class="alert alert-danger" id="errores" role="alert"{% if not form.imagenes.errors and not form.non_field_errors %} hidden{% endif %}>
       <ul>{% for e in form.non_field_errors %}<li>{{ e }}</li>{% endfor %}{% for e in form.imagenes.errors %}<li>{{ e }}</li>{% endfor %}</ul>
     </div>
+    </div>
 
-    <div>
-      <div class="ct-form-row">
+    <div class="ct-form-row">
+      <div class="ct-form-fila">
         <div class="ct-field">
           <label class="ct-label" for="{{ form.fecha_vuelo.id_for_label }}">Fecha del vuelo</label>
           <div class="ct-input ct-input--fecha"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17"/><path d="M8 3v4"/><path d="M16 3v4"/></svg>{{ form.fecha_vuelo }}</div>
@@ -57,16 +59,8 @@
           </div>
           <div class="invalid-feedback{% if form.tipo.errors %} d-block{% endif %}" data-error="tipo">{{ form.tipo.errors|join:" " }}</div>
         </div>
-        <div class="ct-field ct-field--casilla">
-          <span class="ct-label">Origen de las fotos</span>
-          <div class="form-check">
-            {# El oculto hace que una casilla desmarcada también se envíe (ver CasillaMarcadaPorDefecto). #}
-            <input type="hidden" name="{{ form.es_captura_dron.html_name }}" value="false">
-            <input class="form-check-input" type="checkbox" name="{{ form.es_captura_dron.html_name }}" id="{{ form.es_captura_dron.id_for_label }}" value="true"{% if form.es_captura_dron.value %} checked{% endif %}>
-            <label class="form-check-label" for="{{ form.es_captura_dron.id_for_label }}">{{ form.es_captura_dron.label }}</label>
-          </div>
-          <div class="invalid-feedback{% if form.es_captura_dron.errors %} d-block{% endif %}" data-error="es_captura_dron">{{ form.es_captura_dron.errors|join:" " }}</div>
-        </div>
+      </div>
+      <div class="ct-form-fila">
         <div class="ct-field" data-bloque="interior"{% if tipo == "exterior" %} hidden{% endif %}>
           <label class="ct-label" for="{{ form.zona.id_for_label }}">Zona <span class="ct-muted">(obligatoria)</span></label>
           {{ form.zona }}
@@ -82,11 +76,21 @@
           {{ form.sector }}
           <div class="invalid-feedback{% if form.sector.errors %} d-block{% endif %}" data-error="sector">{{ form.sector.errors|join:" " }}</div>
         </div>
+        <div class="ct-field ct-field--casilla">
+          <span class="ct-label">Origen de las fotos</span>
+          <div class="form-check">
+            {# El oculto hace que una casilla desmarcada también se envíe (ver CasillaMarcadaPorDefecto). #}
+            <input type="hidden" name="{{ form.es_captura_dron.html_name }}" value="false">
+            <input class="form-check-input" type="checkbox" name="{{ form.es_captura_dron.html_name }}" id="{{ form.es_captura_dron.id_for_label }}" value="true"{% if form.es_captura_dron.value %} checked{% endif %}>
+            <label class="form-check-label" for="{{ form.es_captura_dron.id_for_label }}">{{ form.es_captura_dron.label }}</label>
+          </div>
+          <div class="invalid-feedback{% if form.es_captura_dron.errors %} d-block{% endif %}" data-error="es_captura_dron">{{ form.es_captura_dron.errors|join:" " }}</div>
+        </div>
+      </div>
         <div class="ct-field ct-form-submit">
           <span class="ct-caption" id="progreso" aria-live="polite"></span>
           <button type="submit" class="btn btn-primary ct-btn" id="btn-subir"{% if not hay_zonas %} disabled{% endif %}><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5"/><path d="M7.5 9.5 12 5l4.5 4.5"/><path d="M4.5 15.5v3A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5v-3"/></svg>Subir</button>
         </div>
-      </div>
     </div>
   </form>
   {% endwith %}
@@ -140,4 +144,4 @@
 </main>
 {% endblock %}
 {% block scripts %}<script src="{% static 'interfaz/js/cargas.js' %}"></script>
-<script src="{% static 'interfaz/js/selector.js' %}"></script>{% endblock %}
+<script src="{% static 'interfaz/js/selector.js' %}?v=2"></script>{% endblock %}
