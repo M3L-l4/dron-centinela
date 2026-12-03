@@ -139,6 +139,7 @@ html,body{margin:0;background:var(--bg)}
 .ct-brand{display:flex;align-items:center;gap:var(--space-3);color:inherit;text-decoration:none;justify-self:start}
 .ct-brand:hover{color:inherit}
 .ct-brand .ct-mark{width:30px;height:30px;flex:none}
+.ct-brand .ct-logo{width:32px;height:32px;flex:none}
 .ct-brand-text{display:flex;flex-direction:column;line-height:1.15}
 .ct-wordmark{font:700 15px/18px var(--font-sans);letter-spacing:.01em}
 .ct-brand-sub{font:500 11px/14px var(--font-sans);color:var(--on-sidebar-muted);letter-spacing:.02em}
@@ -281,10 +282,11 @@ select.ct-select-nativo{position:absolute;left:0;bottom:0;width:1px;height:1px;o
 .ct-swatch--ok{background:var(--status-ok-soft);border-color:var(--status-ok)}
 .ct-swatch--warn{background:var(--status-warn-soft);border-color:var(--status-warn)}
 .ct-swatch--danger{background:var(--status-danger-soft);border-color:var(--status-danger)}
-.ct-swatch--bar-ok{background:var(--status-ok);border-color:var(--status-ok)}
-.ct-swatch--bar-warn{background:var(--status-warn-fill);border-color:var(--status-warn)}
-.ct-swatch--bar-danger{background:var(--status-danger);border-color:var(--status-danger)}
-.ct-swatch--bar-sin{background:var(--surface-sunken);border-color:var(--ink-muted);border-style:dashed}
+/* Doble clase: la regla .ct-swatch de Malla (más abajo) les ponía el fondo gris y dejaba el color solo en el borde. */
+.ct-swatch.ct-swatch--bar-ok{background:var(--status-ok);border-color:var(--status-ok)}
+.ct-swatch.ct-swatch--bar-warn{background:var(--status-warn-fill);border-color:var(--status-warn-fill)}
+.ct-swatch.ct-swatch--bar-danger{background:var(--status-danger);border-color:var(--status-danger)}
+.ct-swatch.ct-swatch--bar-sin{background:var(--surface-sunken);border-color:var(--ink-muted);border-style:dashed}
 .ct-swatch--sin{background:transparent;border:1.5px dashed var(--ink-muted)}
 .ct-swatch--revisar{background:var(--surface-sunken);border-color:var(--border-strong)}
 
