@@ -485,16 +485,25 @@ a.ct-chip--sel:hover{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--select)
 
 /* 5. Pantallas --------------------------------------------------------------------------------------- */
 /* Inicio · indicadores */
-.ct-kpi{gap:var(--space-3);position:relative;overflow:hidden}
+/* Compactas: se repiten en varias filas y no deben empujar hacia abajo el contenido de la página. */
+.ct-kpi{gap:var(--space-1);padding:10px 14px;position:relative;overflow:hidden}
+/* El título y el número van en una misma fila; el ícono arriba y el pie abajo ocupan todo el ancho. */
+.ct-card.ct-kpi{flex-direction:row;flex-wrap:wrap;align-items:baseline;align-content:space-between;column-gap:10px}
+.ct-kpi > .ct-kpi-top,.ct-kpi > .ct-kpi-note{flex:1 0 100%}
+.ct-kpi > .ct-kpi-top{align-self:center}
+/* Si no caben juntos, el número baja a la línea siguiente en vez de apretarse. */
+.ct-kpi > .ct-kpi-value{flex-wrap:wrap;column-gap:6px;white-space:nowrap}
+.ct-kpi > .ct-kpi-value small{white-space:normal}
+.ct-kpi > .ct-kpi-note{margin-top:2px}
 .ct-kpi-top{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2)}
-.ct-kpi-icon{width:34px;height:34px;flex:none;border-radius:10px;display:grid;place-items:center;background:var(--brand-soft);color:var(--brand-strong)}
+.ct-kpi-icon{width:28px;height:28px;flex:none;border-radius:8px;display:grid;place-items:center;background:var(--brand-soft);color:var(--brand-strong)}
 .ct-kpi-icon--danger{background:var(--status-danger-soft);color:var(--status-danger-ink)}
 .ct-kpi-icon--warn{background:var(--status-warn-soft);color:var(--status-warn-ink)}
 .ct-kpi-label{font:var(--text-label);color:var(--ink-muted);font-weight:500}
-.ct-kpi-value{font:var(--text-display);font-variant-numeric:tabular-nums;letter-spacing:-.02em;display:flex;align-items:baseline;gap:var(--space-2)}
+.ct-kpi-value{font:var(--text-display);line-height:1.05;font-variant-numeric:tabular-nums;letter-spacing:-.02em;display:flex;align-items:baseline;gap:var(--space-2)}
 .ct-kpi-value small{font:var(--text-label);font-weight:500;color:var(--ink-muted);letter-spacing:0}
 .ct-kpi-value--danger{color:var(--status-danger)}
-.ct-kpi-note{font:var(--text-caption);color:var(--ink-muted);padding-top:var(--space-3);border-top:1px solid var(--border);margin-top:auto}
+.ct-kpi-note{font:var(--text-caption);color:var(--ink-muted);padding-top:6px;border-top:1px solid var(--border);margin-top:auto}
 .ct-kpi-tags{display:flex;flex-wrap:wrap;gap:6px}
 .ct-kpi-tags .ct-pill{height:22px;font-size:11.5px}
 .ct-pill--danger{background:var(--status-danger-soft);color:var(--status-danger-ink)}
@@ -930,7 +939,7 @@ td.ct-col-ubicacion{white-space:nowrap!important}
 .ct-explicacion-tecnico{margin:4px 0 0;font:500 11px/15px var(--font-sans);color:var(--ink-soft)}
 .ct-reporte-nota + .ct-como-leer{margin-top:-8px}
 .ct-kpi-icon--neutro{background:var(--surface-sunken);color:var(--ink-muted)}
-.ct-kpi-icon .ct-icon{width:18px;height:18px}
+.ct-kpi-icon .ct-icon{width:16px;height:16px}
 .ct-reporte-nada{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:40px 24px;margin:20px 22px 4px;border-radius:var(--radius-sm);background:var(--surface-alt);break-inside:avoid}
 .ct-reporte-nada-icono{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:var(--status-ok-soft);color:var(--status-ok-ink);margin-bottom:6px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .ct-reporte-nada-icono .ct-icon{width:28px;height:28px}
