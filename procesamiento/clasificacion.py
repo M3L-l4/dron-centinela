@@ -98,10 +98,12 @@ def clasificar(hileras, anteriores, umbrales):
                 "reglas": [], "advertencias": advertencias}}
 
     if len(validas) < minimo:
+        # Sin referencia suficiente no se pueden comparar los índices entre hileras, pero el daño foliar
+        # (% del dosel amarillo, café o seco en la RGB) no depende de la referencia: con él se clasifica igual,
+        # dejando dicho que la comparación del verdor quedó pendiente.
+        insuficiente = f"referencia insuficiente ({len(validas)} hileras válidas; se exigen {minimo})"
         for h in validas:
-            salida[h["clave"]] = {"nivel": None, "tipo_alerta": None, "motivo": {
-                "resumen": f"referencia insuficiente ({len(validas)} hileras válidas; se exigen {minimo})",
-                "reglas": [], "advertencias": advertencias}}
+            salida[h["clave"]] = _solo_dano(h, umbrales, insuficiente, len(validas), advertencias)
         return salida
 
     z, mediana_ndre, mad = z_robusto([h["ndre"] for h in validas], umbrales["z_ndre"])
@@ -160,6 +162,28 @@ def clasificar(hileras, anteriores, umbrales):
             "advertencias": advertencias,
         }}
     return salida
+
+
+def _solo_dano(h, umbrales, insuficiente, n_validas, advertencias):
+    """Clasificación con la referencia limitada: solo la regla de daño foliar, que es absoluta."""
+    if h.get("dano") is None:
+        return {"nivel": None, "tipo_alerta": None, "motivo": {
+            "resumen": insuficiente + "; sin daño foliar medido (falta la RGB alineada)",
+            "reglas": [], "advertencias": advertencias}}
+    du = umbrales["dano_foliar"]
+    nivel = _nivel_mayor(h["dano"], float(du["observacion"]), float(du["accion"]))
+    reglas = [{"regla": "daño foliar %", "valor": _r(h["dano"]), "nivel": nivel,
+               "umbrales": f"≥ {u(du['observacion'])} observación; ≥ {u(du['accion'])} acción"}]
+    activas = [r for r in reglas if r["nivel"] != VERDE]
+    tipo = NINGUNA if nivel == VERDE else ENFERMEDAD
+    return {"nivel": nivel, "tipo_alerta": tipo, "motivo": {
+        "resumen": f"{_resumen(tipo, activas)} · solo daño foliar: {insuficiente}",
+        "reglas": reglas,
+        "activadas": [r["regla"] for r in activas],
+        "referencia": {"hileras_validas": n_validas},
+        "referencia_limitada": True,
+        "advertencias": advertencias,
+    }}
 
 
 def _resumen(tipo, activas):

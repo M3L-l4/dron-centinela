@@ -16,6 +16,9 @@ from .models import Carga, Hilera, SectorMalla, Zona
 JPG = b"\xff\xd8\xff\xe0" + b"\x00" * 64
 TIF = b"II*\x00" + b"\x00" * 64
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
+# Nombres que pone el dron: si al menos una foto lo tiene, la carga se trata como del dron.
+DJI_JPG = "DJI_20261012101010_0001_D.JPG"
+DJI_TIF = "DJI_20261012101010_0001_MS_R.TIF"
 
 
 def cargar_demo():
@@ -151,7 +154,7 @@ class PantallasTests(TestCase):
     def test_zonas_parcial_devuelve_solo_el_panel(self):
         respuesta = self.client.get(reverse("interfaz:zonas"), {"zona": "B-1", "parcial": "1"})
         self.assertContains(respuesta, "Zona B-1</h2>")
-        self.assertContains(respuesta, "Hileras 1 a 6 · tramo sur")
+        self.assertContains(respuesta, "Hileras 1 a 6 · Tramo sur")
         self.assertNotContains(respuesta, "<html")
 
     def test_zona_desconocida_usa_la_inicial(self):
@@ -167,16 +170,15 @@ class PantallasTests(TestCase):
                 self.assertNotContains(respuesta, "https://")
 
 
-class ReportesTests(TestCase):
-    def test_grafico_con_chartjs_y_json_script(self):
+class AnalisisSinVuelosTests(TestCase):
+    def test_la_pestana_se_llama_analisis_y_usa_solo_datos_reales(self):
         respuesta = self.client.get(reverse("interfaz:reportes"))
-        self.assertContains(respuesta, "/static/interfaz/vendor/chartjs/chart.umd.min.js")
-        self.assertContains(respuesta, '<script id="datos-historial" type="application/json">')
-        self.assertContains(respuesta, '<canvas id="grafico-historial"')
-        grafico = respuesta.context["grafico"]
-        self.assertEqual(grafico["etiquetas"][0], "10 ago")
-        self.assertEqual(grafico["observacion"], [v["observacion"] for v in datos_demo.HISTORIAL_ANOMALIAS])
-        self.assertEqual(grafico["accion"], [v["accion"] for v in datos_demo.HISTORIAL_ANOMALIAS])
+        self.assertContains(respuesta, "<span>Análisis</span></a>", html=False)
+        self.assertNotContains(respuesta, "<span>Reportes</span>", html=False)
+        self.assertContains(respuesta, '<h1 class="ct-page-title">Análisis</h1>', html=False)
+        self.assertIsNone(respuesta.context["cultivo"])
+        self.assertContains(respuesta, "Todavía no hay vuelos interiores procesados")
+        self.assertNotContains(respuesta, "chart.umd.min.js")
 
 
 class CargasTests(TestCase):
@@ -193,7 +195,7 @@ class CargasTests(TestCase):
 
     def subir(self, *archivos, fecha="2026-10-12", tipo="interior", ubicacion=None, **extra):
         if ubicacion is None:
-            ubicacion = {"zona": self.b3.pk} if tipo == "interior" else {"sector": self.techo3.pk}
+            ubicacion = {"zona": self.b3.pk, "hilera": self.h15_s.pk} if tipo == "interior" else {"sector": self.techo3.pk}
         return self.client.post(
             reverse("interfaz:cargas"),
             {"fecha_vuelo": fecha, "tipo": tipo, "imagenes": list(archivos), **ubicacion},
@@ -202,8 +204,8 @@ class CargasTests(TestCase):
 
     def test_sube_jpg_y_tif(self):
         respuesta = self.subir(
-            SimpleUploadedFile("vuelo_001.jpg", JPG),
-            SimpleUploadedFile("vuelo_002.TIF", TIF),
+            SimpleUploadedFile(DJI_JPG, JPG),
+            SimpleUploadedFile(DJI_TIF, TIF),
             tipo="exterior",
         )
         self.assertRedirects(respuesta, reverse("interfaz:cargas"))
@@ -211,7 +213,7 @@ class CargasTests(TestCase):
         self.assertEqual((carga.n_imagenes, carga.tipo, carga.sector), (2, "exterior", self.techo3))
         self.assertTrue(carga.carpeta.endswith("-exterior-TECHO-3"))
         guardados = sorted(p.name for p in (Path(self.media) / carga.carpeta).iterdir())
-        self.assertEqual(guardados, ["vuelo_001.jpg", "vuelo_002.TIF"])
+        self.assertEqual(guardados, [DJI_JPG, DJI_TIF])
 
         tabla = self.client.get(reverse("interfaz:cargas"))
         self.assertContains(tabla, "Exterior · malla")
@@ -221,17 +223,15 @@ class CargasTests(TestCase):
         self.assertEqual(carga.vuelo.estado, "PENDIENTE")
         self.assertContains(tabla, "Mostrando 6 de 21 cargas.")
 
-    def test_interior_con_zona_y_sin_hilera(self):
-        respuesta = self.subir(SimpleUploadedFile("a.jpg", JPG))
-        self.assertRedirects(respuesta, reverse("interfaz:cargas"))
-        carga = Carga.objects.get()
-        self.assertEqual((carga.zona, carga.hilera, carga.sector), (self.b3, None, None))
-        self.assertTrue(carga.carpeta.endswith("-interior-B-3-todas"))
-        self.assertTrue((Path(self.media) / carga.carpeta / "a.jpg").exists())
-        self.assertContains(self.client.get(reverse("interfaz:cargas")), "<td>B-3 · Todas</td>")
+    def test_interior_exige_hilera(self):
+        # Sin hilera el análisis no puede clasificar la carga (ver forms.CargaForm), así que el formulario la exige.
+        respuesta = self.subir(SimpleUploadedFile("a.jpg", JPG), ubicacion={"zona": self.b3.pk})
+        self.assertContains(respuesta, "Elige la hilera del vuelo.")
+        self.assertContains(respuesta, "form-select ct-select-hilera is-invalid")
+        self.assertFalse(Carga.objects.exists())
 
     def test_interior_con_zona_e_hilera(self):
-        respuesta = self.subir(SimpleUploadedFile("a.jpg", JPG), ubicacion={"zona": self.b3.pk, "hilera": self.h15_s.pk})
+        respuesta = self.subir(SimpleUploadedFile(DJI_JPG, JPG), ubicacion={"zona": self.b3.pk, "hilera": self.h15_s.pk})
         self.assertRedirects(respuesta, reverse("interfaz:cargas"))
         carga = Carga.objects.get()
         self.assertEqual(carga.hilera, self.h15_s)
@@ -272,7 +272,8 @@ class CargasTests(TestCase):
 
     def test_selectores_leen_de_la_base_de_datos(self):
         respuesta = self.client.get(reverse("interfaz:cargas"))
-        self.assertContains(respuesta, "Todas las hileras de la zona")
+        self.assertContains(respuesta, ">Elige</option>", count=2)
+        self.assertNotContains(respuesta, "Todas las hileras de la zona")
         self.assertContains(respuesta, f'<option value="{self.h15_s.pk}" data-zona="{self.b3.pk}">Hilera 15</option>', html=True)
         self.assertContains(respuesta, f'<option value="{self.techo3.pk}">TECHO-3</option>', html=True)
         self.assertNotContains(respuesta, "cargar_demo")
@@ -284,20 +285,20 @@ class CargasTests(TestCase):
         self.assertContains(respuesta, "alert alert-warning")
         self.assertContains(respuesta, "python manage.py cargar_demo")
 
-    def test_rechaza_png(self):
-        respuesta = self.subir(SimpleUploadedFile("foto.png", PNG))
+    def test_rechaza_png_junto_a_fotos_del_dron(self):
+        respuesta = self.subir(SimpleUploadedFile(DJI_JPG, JPG), SimpleUploadedFile("foto.png", PNG))
         self.assertEqual(respuesta.status_code, 200)
         self.assertContains(respuesta, "foto.png: formato no permitido")
         self.assertFalse(Carga.objects.exists())
 
     def test_rechaza_extension_falsa(self):
-        respuesta = self.subir(SimpleUploadedFile("falsa.jpg", PNG))
+        respuesta = self.subir(SimpleUploadedFile(DJI_JPG, JPG), SimpleUploadedFile("falsa.jpg", PNG))
         self.assertContains(respuesta, "falsa.jpg: el contenido no es una imagen JPG o TIF")
         self.assertFalse(Carga.objects.exists())
 
     def test_exige_imagenes(self):
         respuesta = self.subir()
-        self.assertContains(respuesta, "Elige al menos una imagen JPG o TIF.")
+        self.assertContains(respuesta, "Elige al menos una imagen JPG, TIF o PNG.")
 
     def test_rechaza_fecha_futura(self):
         respuesta = self.subir(SimpleUploadedFile("a.jpg", JPG), fecha="2999-01-01")
@@ -305,9 +306,9 @@ class CargasTests(TestCase):
 
     def test_respuesta_json_para_xhr(self):
         cabecera = {"HTTP_X_REQUESTED_WITH": "XMLHttpRequest"}
-        ok = self.subir(SimpleUploadedFile("a.jpg", JPG), **cabecera)
+        ok = self.subir(SimpleUploadedFile(DJI_JPG, JPG), **cabecera)
         self.assertEqual(ok.json(), {"ok": True, "url": reverse("interfaz:cargas")})
-        error = self.subir(SimpleUploadedFile("a.png", PNG), ubicacion={}, **cabecera)
+        error = self.subir(SimpleUploadedFile(DJI_JPG, JPG), SimpleUploadedFile("a.png", PNG), ubicacion={}, **cabecera)
         self.assertEqual(error.status_code, 400)
         datos = error.json()
         self.assertFalse(datos["ok"])

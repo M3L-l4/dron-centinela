@@ -1,0 +1,60 @@
+{% load centinela %}
+{% if sector %}
+<div class="ct-card-head">
+  <div>
+    <p class="ct-section-label">Sector seleccionado</p>
+    <div class="ct-panel-head mt-1">
+      <h2 class="ct-panel-title">{{ sector.codigo }}</h2>
+      {% include "interfaz/parciales/badge.html" with nivel=sector.estado.tono texto=sector.estado.texto %}
+    </div>
+    <p class="ct-card-sub">{{ sector.descripcion }} · vuelo del {{ fecha|date:"d b Y" }}</p>
+  </div>
+  {% if imagen and imagen.total > 1 %}
+  <nav class="ct-paginador" aria-label="Recorrer las fotos del sector">
+    {% if imagen.url_anterior %}<a class="btn ct-btn ct-btn--icon" href="{{ imagen.url_anterior }}" data-conservar-scroll aria-label="Foto anterior"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></a>{% else %}<span class="btn ct-btn ct-btn--icon disabled" aria-hidden="true"><svg class="ct-icon" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></span>{% endif %}
+    <span class="ct-paginador-texto" aria-live="polite">Foto <b>{{ imagen.numero }}</b> de {{ imagen.total }}</span>
+    {% if imagen.url_siguiente %}<a class="btn ct-btn ct-btn--icon" href="{{ imagen.url_siguiente }}" data-conservar-scroll aria-label="Foto siguiente"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>{% else %}<span class="btn ct-btn ct-btn--icon disabled" aria-hidden="true"><svg class="ct-icon" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span>{% endif %}
+  </nav>
+  {% endif %}
+</div>
+
+{% if not fotos %}
+<div class="ct-visor ct-visor--vacio"><p class="ct-caption">Este sector no tiene fotografías en el vuelo elegido.</p></div>
+{% else %}
+<div class="ct-visor-marco">
+  {% include "interfaz/parciales/visor_malla.html" with foto=imagen dibujable=True %}
+  {% if imagen %}<p class="ct-visor-pie"><span>{{ imagen.obj.ruta_original|nombre_archivo }}</span><span>{% if imagen.danos %}{{ imagen.danos|length }} rotura{{ imagen.danos|length|pluralize }} marcada{{ imagen.danos|length|pluralize }}{% else %}Sin roturas marcadas{% endif %}</span></p>{% endif %}
+</div>
+<p class="ct-caption mt-2" id="ayuda-dibujo" hidden>Arrastra sobre la foto para dibujar el rectángulo de la rotura. Esc cancela.</p>
+
+<form method="post" action="{% url 'interfaz:malla_marcar' %}" id="form-rotura" class="ct-form-rotura mt-3" hidden novalidate>
+  {% csrf_token %}
+  <input type="hidden" name="imagen" value="{{ imagen.id }}">
+  <input type="hidden" name="x" id="rotura-x"><input type="hidden" name="y" id="rotura-y">
+  <input type="hidden" name="w" id="rotura-w"><input type="hidden" name="h" id="rotura-h">
+  <fieldset>
+    <legend class="ct-label mb-2">Severidad</legend>
+    <div class="ct-seg ct-seg--sev">{% for valor, texto in severidades %}<label><input type="radio" name="severidad" value="{{ valor }}" required{% if forloop.first %} id="rotura-severidad"{% endif %}>{{ texto }}</label>{% endfor %}</div>
+  </fieldset>
+  <label class="ct-label mt-3 mb-2 d-block" for="rotura-nota">Nota <span class="ct-muted">(opcional)</span></label>
+  <textarea class="form-control" name="nota" id="rotura-nota" rows="2" maxlength="500" placeholder="Ej.: corte de 20 cm junto a la costura"></textarea>
+  <div class="alert alert-danger mt-3" id="rotura-error" role="alert" hidden></div>
+  <div class="ct-acciones mt-3">
+    <button type="submit" class="btn btn-primary ct-btn">Guardar rotura</button>
+    <button type="button" class="btn btn-outline-primary ct-btn" id="cancelar-rotura">Cancelar</button>
+  </div>
+</form>
+
+<div class="ct-acciones mt-3" id="acciones-sector">
+  <button type="button" class="btn btn-primary ct-btn" id="btn-marcar" aria-pressed="false"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="1.5" stroke-dasharray="3 2.5"/><path d="M12 9v6M9 12h6"/></svg>Marcar rotura manual</button>
+  {% if comparar %}<a class="btn btn-outline-primary ct-btn" href="{{ url_sin_comparar }}" data-conservar-scroll>Cerrar comparación</a>{% else %}<a class="btn btn-outline-primary ct-btn" href="{{ url_comparar }}#comparacion"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="7" height="15" rx="1.5"/><rect x="13.5" y="4.5" width="7" height="15" rx="1.5"/></svg>Comparar con vuelo anterior</a>{% endif %}
+</div>
+<form method="post" action="{% url 'interfaz:malla_sin_danos' %}" class="mt-2" data-conservar-scroll>
+  {% csrf_token %}
+  <input type="hidden" name="fecha" value="{{ fecha|date:'Y-m-d' }}"><input type="hidden" name="sector" value="{{ sector.codigo }}">
+  <button type="submit" class="btn btn-outline-primary ct-btn ct-btn--suave w-100"{% if sector.estado.clave == "sin_danos" %} disabled{% endif %}><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m8 12.2 2.8 2.8 5.2-5.6"/></svg>{% if sector.estado.clave == "sin_danos" %}Sector revisado sin daños{% else %}Marcar sector sin daños (valida todas sus fotos){% endif %}</button>
+</form>
+{% endif %}
+{% else %}
+<p class="ct-caption">No hay sectores de malla en la base de datos. Ejecuta <code>python manage.py cargar_demo</code>.</p>
+{% endif %}

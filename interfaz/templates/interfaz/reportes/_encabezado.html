@@ -1,0 +1,12 @@
+{% load static %}<header class="ct-reporte-encabezado">
+  <div class="ct-reporte-marca"><img class="ct-reporte-logo" src="{% static 'interfaz/img/logo-centinela-nav.png' %}" alt="" width="38" height="38"><span>Centinela</span></div>
+  <div class="ct-reporte-titulos">
+    <p class="ct-reporte-tipo">{{ tipo.titulo }}</p>
+    <h2 class="ct-reporte-titulo">{{ reporte.subtitulo }}</h2>
+    <p class="ct-reporte-lugar">Casa sombra · {{ casa_sombra }}</p>
+  </div>
+  <dl class="ct-reporte-meta">
+    {% if en_pdf %}<div><dt>Filtros</dt><dd>{{ reporte.filtro_texto }}</dd></div>{% endif %}
+    <div><dt>Generado</dt><dd>{{ generado|date:"d/m/Y H:i" }}</dd></div>
+  </dl>
+</header>

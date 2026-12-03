@@ -1,0 +1,47 @@
+{% load centinela %}{% comment %}Qué revisar hoy en el cultivo: solo las hileras con una anomalía, agrupadas por prioridad.
+Misma plantilla en pantalla y en PDF.{% endcomment %}
+<article class="ct-reporte">
+  {% include "interfaz/reportes/_encabezado.html" %}
+
+  {% if not reporte.anomalias %}
+  {% with n=reporte.conteo.sin %}
+  {% include "interfaz/reportes/_nada.html" with titulo="Nada que revisar" texto="Todas las hileras analizadas en este vuelo se ven normales: no se detectó ninguna anomalía." nota=n|yesno:"Algunas hileras no se pudieron analizar en este vuelo; se pueden ver en la pestaña Zonas e hileras.," %}
+  {% endwith %}
+  {% else %}
+  <section class="ct-reporte-resumen ct-reporte-resumen--3" aria-label="Resumen del vuelo">
+    <div class="ct-reporte-dato ct-reporte-dato--danger"><span>Revisar hoy</span><b>{{ reporte.conteo.danger }} <small>hilera{{ reporte.conteo.danger|pluralize }}</small></b></div>
+    <div class="ct-reporte-dato ct-reporte-dato--warn"><span>Revisar pronto</span><b>{{ reporte.conteo.warn }} <small>hilera{{ reporte.conteo.warn|pluralize }}</small></b></div>
+    <div class="ct-reporte-dato ct-reporte-dato--ok"><span>Sin problemas</span><b>{{ reporte.conteo.ok }} <small>de {{ reporte.analizadas }} analizada{{ reporte.analizadas|pluralize }}</small></b></div>
+  </section>
+
+  {% for g in reporte.grupos %}
+  <section class="ct-reporte-seccion">
+    <div class="ct-grupo ct-grupo--{{ g.nivel }}">
+      <h3 class="ct-grupo-titulo"><span class="ct-grupo-punto" aria-hidden="true"></span>{{ g.titulo }} <span class="ct-pill">{{ g.filas|length }}</span></h3>
+      <p class="ct-grupo-texto">{{ g.texto }}</p>
+    </div>
+    <ol class="ct-items">
+      {% for f in g.filas %}
+      <li class="ct-item ct-item--{{ f.nivel }}">
+        <div class="ct-item-foto">{% if f.foto.url %}{% include "interfaz/parciales/foto.html" with foto=f.foto clase="ct-reporte-foto" etiquetas=False leyenda=False %}{% else %}<span class="ct-reporte-sinfoto">Sin foto</span>{% endif %}</div>
+        <div class="ct-item-cuerpo">
+          <h4 class="ct-item-titulo">Zona {{ f.zona }} · Hilera {{ f.hilera }} <small>tramo {{ f.tramo }}</small></h4>
+          <dl class="ct-item-datos">
+            <div><dt>Qué se vio</dt><dd>{% for o in f.explicacion.observaciones %}<span class="ct-item-linea">{{ o }}</span>{% endfor %}</dd></div>
+            {% if f.explicacion.causa or f.explicacion.oidio %}<div><dt>Posible causa</dt><dd>{% if f.explicacion.causa %}<span class="ct-item-linea">{{ f.explicacion.causa }} (por confirmar en terreno)</span>{% endif %}{% if f.explicacion.oidio %}<span class="ct-item-linea">{{ f.explicacion.oidio }}</span>{% endif %}</dd></div>{% endif %}
+            <div class="ct-item-accion"><dt>Qué hacer</dt><dd>{{ f.explicacion.que_hacer }}</dd></div>
+          </dl>
+        </div>
+        <div class="ct-item-check" data-etiqueta="Revisado en terreno"><span class="ct-casilla" role="img" aria-label="Casilla para marcar a mano"></span><small>Revisado en terreno</small></div>
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
+  {% empty %}
+  <section class="ct-reporte-seccion"><p class="ct-reporte-vacio ct-reporte-vacio--bloque">No hay hileras con estos filtros.</p></section>
+  {% endfor %}
+
+  <p class="ct-reporte-nota">Solo se listan las hileras con algún problema. Marque la casilla a mano al revisar cada una en terreno.</p>
+  {% include "interfaz/reportes/_como_leer.html" with simple=True %}
+  {% endif %}
+</article>

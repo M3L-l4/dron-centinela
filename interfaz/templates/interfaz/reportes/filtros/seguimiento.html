@@ -1,0 +1,23 @@
+<div class="ct-filtros-campos">
+  <div class="ct-field ct-filtro-vuelo">
+    <label class="ct-label" for="{{ form.desde.id_for_label }}">{{ form.desde.label }}</label>
+    {{ form.desde }}
+  </div>
+  <div class="ct-field ct-filtro-vuelo">
+    <label class="ct-label" for="{{ form.hasta.id_for_label }}">{{ form.hasta.label }}</label>
+    {{ form.hasta }}
+  </div>
+</div>
+<fieldset class="ct-field ct-filtro-hileras">
+  <legend class="ct-label">Hileras intervenidas <span class="ct-caption">hasta 6</span></legend>
+  {% with seleccion=form.hileras.value|default_if_none:"" %}
+  <div class="ct-hileras-grupos">
+    {% for z in form.opciones.zonas %}
+    <div class="ct-hileras-grupo">
+      <span class="ct-hileras-zona">Zona {{ z.nombre }}</span>
+      <div class="ct-checks">{% for h in z.hileras %}{% with valor=h.id|stringformat:"s" %}<label class="ct-check ct-check--hilera" for="hilera-{{ h.id }}"><input type="checkbox" name="hileras" value="{{ valor }}" id="hilera-{{ h.id }}"{% if valor in seleccion %} checked{% endif %}><span>H{{ h.numero }}</span></label>{% endwith %}{% endfor %}</div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endwith %}
+</fieldset>

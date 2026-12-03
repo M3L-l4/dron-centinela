@@ -1,0 +1,58 @@
+{% comment %}Qué reparar en la malla: solo las roturas sin reparar, agrupadas por gravedad. Misma plantilla en pantalla
+y en PDF; los botones de reparado solo en pantalla.{% endcomment %}
+<article class="ct-reporte">
+  {% include "interfaz/reportes/_encabezado.html" %}
+
+  {% if not reporte.hay_roturas %}
+  {% include "interfaz/reportes/_nada.html" with titulo="Nada que reparar" texto="No hay roturas de la malla pendientes de reparar." %}
+  {% else %}
+  <section class="ct-reporte-resumen" aria-label="Resumen de las roturas">
+    <div class="ct-reporte-dato ct-reporte-dato--danger"><span>Graves</span><b>{{ reporte.conteo.Grave }}</b></div>
+    <div class="ct-reporte-dato ct-reporte-dato--warn"><span>Moderadas</span><b>{{ reporte.conteo.Moderada }}</b></div>
+    <div class="ct-reporte-dato ct-reporte-dato--leve"><span>Leves</span><b>{{ reporte.conteo.Leve }}</b></div>
+    <div class="ct-reporte-dato"><span>Sectores afectados</span><b>{{ reporte.sectores|length }} <small>de {{ reporte.total_sectores }}</small></b></div>
+    <div class="ct-reporte-dato"><span>Por confirmar</span><b>{{ reporte.sin_confirmar }}</b></div>
+  </section>
+
+  {% if reporte.sectores %}
+  <section class="ct-reporte-seccion">
+    <h3 class="ct-reporte-h3">Dónde están</h3>
+    <ul class="ct-donde">
+      {% for s in reporte.sectores %}<li><b>{{ s.descripcion|default:s.tipo }}</b><span>{{ s.codigo }}</span><em>{{ s.total }} rotura{{ s.total|pluralize }}</em></li>{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  {% for g in reporte.grupos %}
+  <section class="ct-reporte-seccion">
+    <div class="ct-grupo ct-grupo--{{ g.tono }}">
+      <h3 class="ct-grupo-titulo"><span class="ct-grupo-punto" aria-hidden="true"></span>{{ g.titulo }} <span class="ct-pill">{{ g.filas|length }}</span></h3>
+      <p class="ct-grupo-texto">{{ g.texto }}</p>
+    </div>
+    <ol class="ct-items">
+      {% for f in g.filas %}
+      <li class="ct-item ct-item--{{ g.tono }}">
+        <div class="ct-item-foto">{% include "interfaz/reportes/_foto_malla.html" with foto=f.foto %}</div>
+        <div class="ct-item-cuerpo">
+          <h4 class="ct-item-titulo">{{ f.sector.descripcion|default:f.sector.tipo }} <small>{{ f.sector.codigo }}</small></h4>
+          <dl class="ct-item-datos">
+            <div><dt>Qué se vio</dt><dd>Rotura {{ f.gravedad|lower }}{% if f.nota %}: {{ f.nota }}{% endif %}</dd></div>
+            <div><dt>Estado</dt><dd>{% if f.confirmada %}Confirmada{% else %}Por confirmar: revísela en la pestaña Malla antiáfido{% endif %}</dd></div>
+            {% if reporte.acumulado %}<div><dt>Vista en</dt><dd>Vuelo del {{ f.fecha|date:"j \d\e F" }}</dd></div>{% endif %}
+          </dl>
+        </div>
+        <div class="ct-item-check" data-etiqueta="Reparada">
+          <span class="ct-casilla" role="img" aria-label="Casilla para marcar a mano"></span><small>Reparada</small>
+          {% if not en_pdf %}<form class="ct-reparado-form" method="post" action="{% url 'interfaz:reporte_reparado' f.id %}">{% csrf_token %}<input type="hidden" name="volver" value="{{ request.get_full_path }}"><input type="hidden" name="reparado" value="1"><button type="submit" class="btn btn-sm btn-primary ct-btn ct-btn--reparado">Marcar reparada</button></form>{% endif %}
+        </div>
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
+  {% empty %}
+  <section class="ct-reporte-seccion"><p class="ct-reporte-vacio ct-reporte-vacio--bloque">No hay roturas con estos filtros.</p></section>
+  {% endfor %}
+
+  <p class="ct-reporte-nota">Solo se listan las roturas que falta reparar{% if reporte.reparadas %} ({{ reporte.reparadas }} ya reparada{{ reporte.reparadas|pluralize }} no se muestra{{ reporte.reparadas|pluralize:"n" }}){% endif %}. {% if reporte.acumulado %}Una misma rotura puede aparecer en más de un vuelo. {% endif %}Las roturas «por confirmar» las detectó el sistema y falta que alguien las revise en la pestaña Malla antiáfido.</p>
+  {% endif %}
+</article>

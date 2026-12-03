@@ -1,0 +1,13 @@
+{% comment %}Esquema en planta de la casa sombra: lateral norte arriba, los 6 paños del techo de oeste a este con los
+laterales oeste y este a los lados, y lateral sur abajo.{% endcomment %}
+<nav class="ct-malla" id="esquema-malla" aria-label="Sectores de la malla antiáfido">
+  {% include "interfaz/parciales/sector_malla.html" with s=esquema.norte forma="franja" %}
+  <div class="ct-malla-medio">
+    {% include "interfaz/parciales/sector_malla.html" with s=esquema.oeste forma="lateral" %}
+    <div class="ct-malla-techo">
+      {% for t in esquema.techos %}{% include "interfaz/parciales/sector_malla.html" with s=t forma="techo" %}{% endfor %}
+    </div>
+    {% include "interfaz/parciales/sector_malla.html" with s=esquema.este forma="lateral" %}
+  </div>
+  {% include "interfaz/parciales/sector_malla.html" with s=esquema.sur forma="franja" %}
+</nav>

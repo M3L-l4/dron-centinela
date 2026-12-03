@@ -1,0 +1,9 @@
+{% load centinela %}{% comment %}Una zona del mapa de la casa sombra con sus 6 hileras como barras del color de su estado. En el tramo
+sur el título va abajo, junto al pasillo opuesto, como en la planta real. «Zona» y la pestaña «Activa» solo se ven
+en la zona elegida (CSS, para que zonas.js no tenga que reescribir el texto).{% endcomment %}
+<a class="zone ct-zona ct-zona--{{ z.tramo }}" href="?zona={{ z.codigo }}{% if fecha_param %}&amp;fecha={{ fecha_param }}{% endif %}" data-zona="{{ z.codigo }}" aria-label="Zona {{ z.codigo }} · {{ z.nivel|texto_nivel }}"{% if z.seleccionada %} aria-current="true"{% endif %}>
+  <span class="ct-zona-head"><span class="zone-label{% if z.seleccionada %} zone-label--sel{% endif %}"><span class="ct-zona-pre">Zona </span>{{ z.codigo }}</span><span class="ct-zona-hil">{{ z.primera }}–{{ z.ultima }}</span></span>
+  <span class="ct-zona-hileras">
+    {% for h in z.hileras %}<span class="ct-hilera ct-hilera--{{ h.nivel }}" data-hilera="{{ h.numero }}" title="Hilera {{ h.numero }} · {{ h.nivel|texto_nivel }}"{% if z.seleccionada and hilera_sel.numero == h.numero %} aria-current="true"{% endif %}><span class="visually-hidden">Hilera {{ h.numero }}</span></span>{% endfor %}
+  </span>
+</a>

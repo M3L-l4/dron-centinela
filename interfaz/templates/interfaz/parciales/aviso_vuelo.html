@@ -1,0 +1,1 @@
+{% if aviso_sin_vuelo %}<div class="alert alert-warning" role="status" id="aviso-sin-vuelo">{% include "interfaz/parciales/badge.html" with nivel="warn" texto="Sin vuelo" %}<span>No se realizó un vuelo interior el {{ aviso_sin_vuelo|date:"d b Y" }}{% if vuelo %}. Se muestran los datos del vuelo del {{ vuelo|date:"d b Y" }}.{% else %}.{% endif %}</span></div>{% endif %}

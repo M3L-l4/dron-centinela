@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
+import os
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -77,6 +78,9 @@ DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': BASE_DIR / 'db.sqlite3',
+        # El análisis automático escribe desde otro hilo: las páginas esperan hasta 20 s
+        # en vez de fallar con "database is locked".
+        'OPTIONS': {'timeout': 20},
     }
 }
 
@@ -123,6 +127,16 @@ MEDIA_ROOT = BASE_DIR / 'media'
 
 # Un vuelo interior trae unas 140 imágenes; el límite por defecto de Django es 100.
 DATA_UPLOAD_MAX_NUMBER_FILES = 1000
+
+# Datos de ejemplo (interfaz/datos_demo.py). Con True, Inicio, Zonas y Reportes los muestran
+# mientras no haya vuelos interiores procesados, y Cargas agrega las filas de CARGAS_DEMO.
+# Con False se muestran solo datos reales. Se cambia con la variable de entorno CENTINELA_DEMO.
+USAR_DATOS_DEMO = os.environ.get('CENTINELA_DEMO', 'True').strip().lower() not in ('false', '0', 'no', 'off')
+
+# Al subir una carga por la web, analizarla sola en un hilo en segundo plano
+# (interfaz/servicios/automatico.py). Con False hay que correr `procesar_vuelos` a mano.
+# Se cambia con la variable de entorno CENTINELA_PROCESAR_AL_SUBIR.
+PROCESAR_AL_SUBIR = os.environ.get('CENTINELA_PROCESAR_AL_SUBIR', 'True').strip().lower() not in ('false', '0', 'no', 'off')
 
 
 # Email

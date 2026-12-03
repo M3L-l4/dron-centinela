@@ -183,3 +183,6 @@ cython_debug/
 # Datos del dron (no se suben)
 datos_muestra/
 dataset/
+
+# Archivos de trabajo de Claude (no van al repositorio)
+Claude outputs/

@@ -1,0 +1,26 @@
+<div class="ct-filtros-campos">
+  <div class="ct-field ct-filtro-periodo">
+    <label class="ct-label" for="{{ form.periodo.id_for_label }}">{{ form.periodo.label }}</label>
+    {{ form.periodo }}
+  </div>
+  <div class="ct-field ct-filtro-fecha" data-mostrar-si="id_periodo=personalizado"{% if form.periodo.value != "personalizado" %} hidden{% endif %}>
+    <label class="ct-label" for="{{ form.desde.id_for_label }}">{{ form.desde.label }}</label>
+    {{ form.desde }}
+  </div>
+  <div class="ct-field ct-filtro-fecha" data-mostrar-si="id_periodo=personalizado"{% if form.periodo.value != "personalizado" %} hidden{% endif %}>
+    <label class="ct-label" for="{{ form.hasta.id_for_label }}">{{ form.hasta.label }}</label>
+    {{ form.hasta }}
+  </div>
+  <div class="ct-field ct-filtro-zona">
+    <label class="ct-label" for="{{ form.zona.id_for_label }}">{{ form.zona.label }}</label>
+    {{ form.zona }}
+  </div>
+  <fieldset class="ct-field">
+    <legend class="ct-label">{{ form.niveles.label }}</legend>
+    <div class="ct-checks" data-grupo-todos>{% for c in form.niveles %}<label class="ct-check" for="{{ c.id_for_label }}">{{ c.tag }}<span>{{ c.choice_label }}</span></label>{% endfor %}</div>
+  </fieldset>
+  <div class="ct-field">
+    <span class="ct-label">Otras</span>
+    <label class="ct-check" for="{{ form.sin_clasificar.id_for_label }}">{{ form.sin_clasificar }}<span>{{ form.sin_clasificar.label }}</span></label>
+  </div>
+</div>

@@ -67,15 +67,36 @@ def _de_escala(matriz, escala):
     return np.linalg.inv(s) @ matriz @ s
 
 
-def registrar(referencia, banda, config, candidatos=None):
+def umbral_de(config, nombre_banda=None):
+    """Umbral ECC de una banda: el propio (umbral_ecc_banda) o el general (umbral_ecc)."""
+    propios = config.get("umbral_ecc_banda") or {}
+    return float(propios.get(nombre_banda, config.get("umbral_ecc", 0.9)))
+
+
+def correlacion(a, b, config):
+    """Correlación (−1 a 1) entre dos imágenes ya en el mismo marco, con la misma representación que la ECC.
+    Sirve de control cruzado entre bandas alineadas por separado."""
+    escala = float(config.get("escala", 1.0))
+    representacion = config.get("representacion", "gradiente")
+    pa, pb = _preparar(a, escala, representacion), _preparar(b, escala, representacion)
+    dentro = (pa != 0) & (pb != 0)
+    if dentro.sum() < 100:
+        return float("nan")
+    x, y = pa[dentro] - pa[dentro].mean(), pb[dentro] - pb[dentro].mean()
+    denominador = float(np.sqrt((x * x).sum() * (y * y).sum()))
+    return float((x * y).sum() / denominador) if denominador else float("nan")
+
+
+def registrar(referencia, banda, config, candidatos=None, nombre_banda=None):
     """Homografía que alinea `banda` con `referencia`.
 
     `candidatos` es una lista de matrices 3x3 de partida; se elige la de mayor
-    correlación. Sin candidatos se parte de la identidad.
+    correlación. Sin candidatos se parte de la identidad. `nombre_banda` elige el
+    umbral propio de la banda, si lo tiene (umbral_ecc_banda).
     """
     import cv2
 
-    umbral = float(config.get("umbral_ecc", 0.9))
+    umbral = umbral_de(config, nombre_banda)
     epsilon = float(config.get("epsilon", 1e-6))
     suavizado = int(config.get("suavizado", 5))
     representacion = config.get("representacion", "gradiente")

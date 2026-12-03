@@ -17,7 +17,8 @@ from procesamiento import sintetico
 from procesamiento.malla import Deteccion
 
 from .management.commands.generar_vuelo_sintetico import ESTRES, MANCHAS, generar
-from .models import Carga, DanoMalla, Imagen, ResultadoHilera, Vuelo, Zona
+from .servicios.registro import registrar_vuelo
+from .models import Carga, DanoMalla, Hilera, Imagen, ResultadoHilera, Vuelo, Zona
 from .tests import JPG, TIF, cargar_demo
 
 MUESTRA = Path(__file__).resolve().parent.parent / "datos_muestra"
@@ -50,25 +51,36 @@ class MediaTemporal(TestCase):
 class RegistroVueloTests(MediaTemporal):
     def test_carga_web_crea_vuelo_pendiente_con_imagenes_por_disparo(self):
         b3 = Zona.objects.get(nombre="B-3")
+        h15 = Hilera.objects.get(zona=b3, numero=15)
         archivos = [SimpleUploadedFile(n, JPG if n.endswith("JPG") else TIF) for n in nombres_dji(1) + nombres_dji(2)]
-        self.client.post(reverse("interfaz:cargas"),
-                         {"fecha_vuelo": "2026-10-10", "tipo": "interior", "zona": b3.pk, "imagenes": archivos})
+        self.client.post(reverse("interfaz:cargas"), {"fecha_vuelo": "2026-10-10", "tipo": "interior", "zona": b3.pk,
+                                                      "hilera": h15.pk, "imagenes": archivos})
         vuelo = Carga.objects.get().vuelo
         self.assertEqual((vuelo.estado, vuelo.tipo, vuelo.fecha), ("PENDIENTE", "INTERIOR", date(2026, 10, 10)))
         self.assertEqual(vuelo.imagenes.count(), 12)
         self.assertEqual(vuelo.n_disparos, 2)
         self.assertEqual(set(vuelo.imagenes.filter(num_disparo=1).values_list("banda", flat=True)),
                          {"RGB", "F", "G", "R", "RE", "NIR"})
-        self.assertTrue(all(i.zona == b3 and i.hilera is None for i in vuelo.imagenes.all()))
+        self.assertTrue(all(i.zona == b3 and i.hilera == h15 for i in vuelo.imagenes.all()))
         # La tabla cuenta disparos, no archivos.
         tabla = self.client.get(reverse("interfaz:cargas"))
         self.assertContains(tabla, '<td class="num">2</td>', html=True)
         self.assertEqual(tabla.context["filas"][0]["estado"], "En proceso")
 
-    def test_archivos_sin_nombre_dji_terminan_en_error_legible(self):
+    def test_fotos_sin_nombre_dji_se_registran_como_fotos_comunes(self):
         b3 = Zona.objects.get(nombre="B-3")
-        self.client.post(reverse("interfaz:cargas"), {"fecha_vuelo": "2026-10-10", "tipo": "interior",
-                                                       "zona": b3.pk, "imagenes": [SimpleUploadedFile("a.jpg", JPG)]})
+        self.client.post(reverse("interfaz:cargas"), {
+            "fecha_vuelo": "2026-10-10", "tipo": "interior", "zona": b3.pk,
+            "hilera": Hilera.objects.get(zona=b3, numero=15).pk, "imagenes": [SimpleUploadedFile("a.jpg", JPG)]})
+        self.assertFalse(Vuelo.objects.get().es_captura_dron)
+
+    def test_vuelo_del_dron_sin_nombres_dji_termina_en_error_legible(self):
+        carpeta = Path(self.media) / "sin_dji"
+        carpeta.mkdir()
+        (carpeta / "a.jpg").write_bytes(JPG)
+        carga = Carga.objects.create(fecha_vuelo="2026-10-10", tipo="interior", n_imagenes=1, carpeta="sin_dji",
+                                     zona=Zona.objects.get(nombre="B-3"))
+        registrar_vuelo(carga, carpeta)
         self.procesar()
         vuelo = Vuelo.objects.get()
         self.assertEqual(vuelo.estado, "ERROR")
@@ -211,15 +223,17 @@ class ProcesarVuelosTests(MediaTemporal):
         self.assertEqual((ResultadoHilera.objects.count(), Imagen.objects.count(), Vuelo.objects.count()), antes)
         self.assertEqual(Vuelo.objects.get(pk=self.vuelos[0].pk).estado, "PROCESADO")
 
-    def test_menos_de_seis_hileras_es_referencia_insuficiente(self):
+    def test_menos_de_seis_hileras_se_clasifican_solo_por_dano_foliar(self):
         otra = generar(date(2026, 9, 3), semilla=2, disparos=1, carpeta=Path(self.media) / "otra")
         Vuelo.objects.filter(pk__in=[v.pk for v in otra[:4]]).delete()
         self.procesar()
         resultados = ResultadoHilera.objects.filter(vuelo__fecha=date(2026, 9, 3))
         self.assertEqual(resultados.count(), 4)
         for r in resultados:
-            self.assertIsNone(r.nivel)
+            self.assertIsNotNone(r.nivel)
+            self.assertTrue(r.motivo["referencia_limitada"])
             self.assertIn("referencia insuficiente", r.motivo["resumen"])
+            self.assertEqual(r.motivo["activadas"], [] if r.nivel == "VERDE" else ["daño foliar %"])
 
     def test_pantallas_leen_los_resultados(self):
         inicio = self.client.get(reverse("interfaz:inicio"))
@@ -227,14 +241,15 @@ class ProcesarVuelosTests(MediaTemporal):
         self.assertContains(inicio, "Primera jornada procesada")
         self.assertEqual(len(inicio.context["alertas"]), 2)
         zona = self.client.get(reverse("interfaz:zonas"), {"zona": "A-3", "parcial": "1"})
-        self.assertContains(zona, "Calibración: relativa")
-        self.assertContains(zona, "Posible causa por revisar")
+        self.assertContains(zona, "Calibración relativa")
+        self.assertContains(zona, "Posible causa")
+        # La causa va en palabras simples; el detalle técnico (índices y conclusión) en su propia tarjeta.
+        self.assertContains(zona, "Puede faltar abono o riego")
+        self.assertContains(zona, "Detalle técnico")
         self.assertContains(zona, "Posible deficiencia nutricional")
         self.assertContains(zona, "/media/miniaturas/")
-        reportes = self.client.get(reverse("interfaz:reportes"))
-        grafico = reportes.context["grafico"]
-        self.assertEqual(len(grafico["etiquetas"]), 1)
-        self.assertEqual(sum(grafico["observacion"]) + sum(grafico["accion"]), 2)
+        cultivo = self.client.get(reverse("interfaz:reportes")).context["cultivo"]
+        self.assertEqual(cultivo["problemas"], 2)
         cargas = self.client.get(reverse("interfaz:cargas"))
         self.assertContains(cargas, "Analizado")
         self.assertNotContains(cargas, "sin clasificar")

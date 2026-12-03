@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from procesamiento import (alineacion, calibracion, clasificacion, config, dano_foliar, filas, indices,
-                           lectura, malla, mascara, pipeline, sintetico)
+                           lectura, malla, mascara, oidio, pipeline, sintetico)
 
 CFG = config.cargar_config()
 UMBRALES = config.cargar_umbrales()
@@ -76,6 +76,26 @@ class TextoTests(unittest.TestCase):
         registro = alineacion.registrar(bandas["R"], bandas["R"], cfg)
         self.assertFalse(registro.confiable)
         self.assertRegex(registro.motivo, r"^alineación no confiable \(ECC \d,\d{3} < 1,50\)$")
+
+
+class UmbralPorBandaTests(unittest.TestCase):
+    def test_cada_banda_usa_su_umbral_o_el_general(self):
+        cfg = {"umbral_ecc": 0.7, "umbral_ecc_banda": {"NIR": 0.22}}
+        self.assertEqual(alineacion.umbral_de(cfg, "NIR"), 0.22)
+        self.assertEqual(alineacion.umbral_de(cfg, "G"), 0.7)
+        self.assertEqual(alineacion.umbral_de(cfg), 0.7)
+        bandas, _ = sintetico.disparo(condicion="sana", semilla=5)
+        registro = alineacion.registrar(bandas["R"], bandas["NIR"], dict(cfg, umbral_ecc=1.5), nombre_banda="NIR")
+        self.assertTrue(registro.motivo == "" or "< 0,22" in registro.motivo)
+
+    def test_correlacion_cruzada_distingue_la_misma_escena_de_otra(self):
+        sana, _ = sintetico.disparo(condicion="sana", semilla=5)
+        otra, _ = sintetico.disparo(condicion="sana", semilla=9)
+        cfg = CFG["alineacion"]
+        misma = alineacion.correlacion(sana["RE"], sana["NIR"], cfg)
+        distinta = alineacion.correlacion(sana["RE"], otra["NIR"], cfg)
+        self.assertGreater(misma, float(cfg["umbral_cruce_re_nir"]))
+        self.assertLess(distinta, misma)
 
 
 class CalibracionTests(unittest.TestCase):
@@ -254,6 +274,92 @@ class DanoFoliarTests(unittest.TestCase):
         self.assertEqual(dano_foliar.medir(self.bgr, dosel, CFG["dano_foliar"]).porcentaje, 0.0)
 
 
+class OidioTests(unittest.TestCase):
+    """Manchas blancas (posible oídio) por color: V alto y S bajo, dentro del dosel de la hilera."""
+
+    def setUp(self):
+        self.cfg = dict(CFG["oidio"], ancho_referencia_px=200)   # medidas en px tal cual (foto de 200 de ancho)
+        self.bgr = np.zeros((200, 200, 3), np.uint8)
+        self.bgr[:] = (50, 130, 60)                   # hoja sana
+        self.dosel = np.zeros((200, 200), bool)
+        self.dosel[:, 50:150] = True                  # la hilera: 100 x 200 = 20 000 px
+
+    def test_mide_el_porcentaje_del_dosel_con_manchas_blancas(self):
+        self.bgr[40:60, 70:90] = (215, 220, 218)      # polvillo blanco, 400 px
+        self.bgr[120:140, 100:130] = (175, 182, 180)  # polvillo gris, 600 px
+        medida = oidio.medir(self.bgr, self.dosel, self.cfg)
+        self.assertAlmostEqual(medida.porcentaje, 100 * 1000 / 20000, delta=0.8)   # el desenfoque recorta el borde
+        self.assertEqual(len(medida.regiones), 2)
+        self.assertEqual(medida.regiones[0]["area"], max(r["area"] for r in medida.regiones))
+
+    def test_no_cuenta_cielo_ni_brillos_ni_puntos_sueltos(self):
+        self.bgr[:, :40] = (240, 240, 235)            # cielo o pared clara, fuera del dosel
+        self.bgr[30:50, 60:80] = (255, 255, 255)      # brillo de la luz en la hoja: blanco puro
+        self.bgr[100:104, 100:104] = (220, 222, 220)  # punto suelto, más chico que el área mínima
+        self.bgr[150:170, 110:130] = (60, 200, 230)   # hoja amarilla: clara pero con color
+        self.assertEqual(oidio.medir(self.bgr, self.dosel, self.cfg).porcentaje, 0.0)
+
+    def test_la_mancha_que_deja_un_hueco_en_el_dosel_igual_se_analiza(self):
+        self.bgr[80:110, 80:110] = (210, 214, 212)
+        self.dosel[80:110, 80:110] = False             # la máscara de vegetación no toma lo blanco
+        self.assertGreater(oidio.medir(self.bgr, self.dosel, self.cfg).porcentaje, 4)
+
+    def test_sin_dosel_no_hay_porcentaje(self):
+        self.assertEqual(oidio.medir(self.bgr, np.zeros((200, 200), bool), self.cfg).porcentaje, 0.0)
+
+    def test_la_hilera_promedia_los_disparos(self):
+        def disparo(pct):
+            return {"confiable": True, "cobertura": 50, "indices": {"ndvi": {"p50": 0.8}},
+                    "oidio": {"porcentaje": pct, "manchas": 1}}
+        self.assertEqual(pipeline.agregar_hilera([disparo(1.0), disparo(4.0)])["oidio"], 2.5)
+        sin = pipeline.agregar_hilera([{"confiable": True, "cobertura": 50, "indices": {"ndvi": {"p50": 0.8}}}])
+        self.assertIsNone(sin["oidio"])
+
+
+class SoloHojasTests(unittest.TestCase):
+    """Con la máscara de vegetación, el daño se mide solo en las hojas: ni tallos, ni frutos, ni suelo."""
+
+    def setUp(self):
+        import cv2
+
+        self.cfg = dict(CFG["dano_foliar"], ancho_referencia_px=400)
+        bgr = np.zeros((300, 400, 3), np.uint8)
+        bgr[:] = (60, 90, 120)                                         # suelo café entre las plantas
+        hoja = np.zeros((300, 400), np.uint8)
+        cv2.ellipse(hoja, (230, 150), (150, 110), 0, 0, 360, 1, -1)
+        bgr[hoja.astype(bool)] = (50, 130, 60)
+        cv2.line(bgr, (10, 20), (10, 280), (80, 175, 180), 6)          # tallo verde pálido (color de clorosis)
+        cv2.circle(bgr, (170, 110), 10, (90, 190, 200), -1)            # mancha amarilla pálida en la hoja
+        cv2.circle(bgr, (280, 190), 25, (30, 80, 140), -1)             # mancha café redonda (tizón)
+        cv2.circle(bgr, (300, 90), 25, (30, 200, 230), -1)             # tomate amarillo, intenso y redondo
+        self.bgr = bgr
+        verde = np.all(bgr == (50, 130, 60), axis=-1)
+        tallo = np.all(bgr == (80, 175, 180), axis=-1)
+        self.vegetacion = verde | tallo
+        self.dosel = np.ones((300, 400), bool)
+
+    def _centros(self, dano):
+        return {(r["x"] + r["w"] // 2, r["y"] + r["h"] // 2) for r in dano.regiones}
+
+    def test_cuenta_las_manchas_de_la_hoja_y_no_el_tallo_el_fruto_ni_el_suelo(self):
+        dano = dano_foliar.medir(self.bgr, self.dosel, self.cfg, vegetacion=self.vegetacion)
+        self.assertEqual(self._centros(dano), {(170, 110), (280, 190)})
+
+    def test_sin_vegetacion_se_mide_en_todo_el_dosel(self):
+        dano = dano_foliar.medir(self.bgr, self.dosel, self.cfg)
+        self.assertGreater(dano.porcentaje, 30)                       # el suelo café cuenta como necrosis
+
+    def test_las_medidas_se_escalan_con_el_ancho_de_la_foto(self):
+        import cv2
+
+        doble = lambda m: cv2.resize(m.astype(np.uint8), None, fx=2, fy=2, interpolation=cv2.INTER_NEAREST)
+        dano = dano_foliar.medir(doble(self.bgr), doble(self.dosel).astype(bool), self.cfg,
+                                 vegetacion=doble(self.vegetacion).astype(bool))
+        base = dano_foliar.medir(self.bgr, self.dosel, self.cfg, vegetacion=self.vegetacion)
+        self.assertAlmostEqual(dano.porcentaje, base.porcentaje, delta=0.5)
+        self.assertEqual(len(dano.regiones), 2)
+
+
 def _hilera(clave, ndre=0.33, gndvi=0.72, ndvi=0.85, dano=0.0, valida=True):
     return {"clave": clave, "ndre": ndre, "gndvi": gndvi, "ndvi": ndvi, "dano": dano, "valida": valida}
 
@@ -274,11 +380,17 @@ class ClasificacionTests(unittest.TestCase):
         valores = {x["regla"]: x["valor"] for x in r["manchas"]["motivo"]["reglas"]}
         self.assertEqual(valores["daño foliar %"], 8.0)
 
-    def test_referencia_insuficiente(self):
-        r = clasificacion.clasificar([_hilera(i) for i in range(5)], {}, UMBRALES)
-        for valor in r.values():
-            self.assertIsNone(valor["nivel"])
-            self.assertIn("referencia insuficiente", valor["motivo"]["resumen"])
+    def test_referencia_insuficiente_clasifica_solo_por_dano_foliar(self):
+        # Con menos de 6 hileras no se comparan los índices, pero el daño foliar (absoluto) sí clasifica.
+        hileras = [_hilera(0, dano=0.0), _hilera(1, dano=8.0), _hilera(2, dano=20.0), _hilera(3, dano=None)]
+        r = clasificacion.clasificar(hileras, {}, UMBRALES)
+        self.assertEqual([r[i]["nivel"] for i in range(4)], ["VERDE", "AMARILLO", "ROJO", None])
+        self.assertEqual([r[i]["tipo_alerta"] for i in range(3)], ["NINGUNA", "ENFERMEDAD", "ENFERMEDAD"])
+        for i in range(3):
+            self.assertTrue(r[i]["motivo"]["referencia_limitada"])
+            self.assertIn("referencia insuficiente (4 hileras válidas; se exigen 6)", r[i]["motivo"]["resumen"])
+            self.assertEqual([x["regla"] for x in r[i]["motivo"]["reglas"]], ["daño foliar %"])
+        self.assertIn("sin daño foliar medido", r[3]["motivo"]["resumen"])
 
     def test_hilera_sin_datos_no_se_clasifica(self):
         hileras = [_hilera(i) for i in range(6)] + [{"clave": "x", "valida": False, "motivo_invalida": "datos insuficientes"}]
@@ -306,11 +418,81 @@ class ClasificacionTests(unittest.TestCase):
         self.assertIn("revisar calibración o máscara", r[0]["motivo"]["advertencias"][0])
 
 
+def foto_malla(agujeros=(), claros=(), puntadas=(), alto=600, ancho=800, semilla=0):
+    """Malla sintética café claro con trama fina; agujeros oscuros o claros como elipses (cx, cy, rx, ry)
+    en fracción de la foto, y puntadas oscuras (x0, y0, largo) horizontales en fracción."""
+    import cv2
+
+    rng = np.random.default_rng(semilla)
+    yy, xx = np.mgrid[0:alto, 0:ancho]
+    trama = 12 * np.sin(xx * 2.1) * np.sin(yy * 2.1)
+    gris = 170 + trama + 25 * np.sin(yy / 90) + rng.normal(0, 5, (alto, ancho))
+    for cx, cy, rx, ry in agujeros:
+        cv2.ellipse(gris, (int(cx * ancho), int(cy * alto)), (int(rx * ancho), int(ry * alto)), 0, 0, 360, 55, -1)
+    for cx, cy, rx, ry in claros:
+        cv2.ellipse(gris, (int(cx * ancho), int(cy * alto)), (int(rx * ancho), int(ry * alto)), 0, 0, 360, 250, -1)
+    for x0, y0, largo in puntadas:
+        cv2.line(gris, (int(x0 * ancho), int(y0 * alto)), (int((x0 + largo) * ancho), int(y0 * alto)), 40, 9)
+    return np.clip(gris, 0, 255).astype(np.float32)
+
+
 class MallaTests(unittest.TestCase):
-    def test_contrato_sin_implementar_devuelve_lista_vacia(self):
-        self.assertEqual(malla.detectar_roturas("cualquier.jpg"), [])
-        d = malla.Deteccion({"x": 0, "y": 0, "w": 0.1, "h": 0.1}, 0.5, malla.LEVE)
-        self.assertEqual(d.severidad_sugerida, "LEVE")
+    CFG = CFG["malla"]
+
+    def detectar(self, **kwargs):
+        return malla.analizar(foto_malla(**kwargs), self.CFG)
+
+    def test_malla_sana_no_tiene_roturas(self):
+        self.assertEqual(self.detectar(), [])
+
+    def test_detecta_un_agujero_oscuro_donde_esta(self):
+        (d,) = self.detectar(agujeros=[(0.5, 0.4, 0.05, 0.04)])
+        r = d.region
+        self.assertTrue(r["x"] < 0.5 < r["x"] + r["w"] and r["y"] < 0.4 < r["y"] + r["h"])
+        self.assertGreaterEqual(d.confianza, 0.3)
+
+    def test_severidad_crece_con_el_area(self):
+        chico, mediano, grande = (self.detectar(agujeros=[(0.5, 0.5, rx, rx)]) for rx in (0.02, 0.05, 0.11))
+        self.assertEqual([chico[0].severidad_sugerida, mediano[0].severidad_sugerida, grande[0].severidad_sugerida],
+                         [malla.LEVE, malla.MODERADA, malla.GRAVE])
+
+    def test_varios_agujeros(self):
+        self.assertEqual(len(self.detectar(agujeros=[(0.25, 0.3, 0.04, 0.03), (0.7, 0.65, 0.05, 0.02)])), 2)
+
+    def test_puntadas_de_una_costura_no_son_roturas(self):
+        puntadas = [(0.15 + 0.15 * i, 0.5, 0.08) for i in range(4)]
+        self.assertEqual(self.detectar(puntadas=puntadas), [])
+
+    def test_puntadas_no_ocultan_un_agujero_cercano(self):
+        puntadas = [(0.15 + 0.15 * i, 0.3, 0.08) for i in range(4)]
+        self.assertEqual(len(self.detectar(puntadas=puntadas, agujeros=[(0.5, 0.7, 0.05, 0.05)])), 1)
+
+    def test_lo_que_toca_el_borde_se_descarta(self):
+        self.assertEqual(self.detectar(agujeros=[(0.5, 1.0, 0.2, 0.06)]), [])
+
+    def test_agujero_claro_no_se_reporta_todavia(self):
+        """Limitación conocida: las roturas más claras que la malla quedan para el modelo entrenado."""
+        self.assertEqual(self.detectar(claros=[(0.5, 0.5, 0.05, 0.05)]), [])
+
+    def test_lee_la_foto_con_la_rotacion_exif(self):
+        from PIL import Image
+
+        gris = foto_malla(agujeros=[(0.2, 0.5, 0.04, 0.04)]).astype(np.uint8)
+        exif = Image.Exif()
+        exif[274] = 6  # la cámara la guardó girada: se ve rotada 90° a la derecha
+        with tempfile.TemporaryDirectory() as carpeta:
+            ruta = Path(carpeta) / "foto.jpg"
+            Image.fromarray(gris).save(ruta, exif=exif)
+            (d,) = malla.detectar_roturas(ruta, self.CFG)
+        # Girada 90° a la derecha, el agujero de la izquierda queda arriba y al centro.
+        self.assertLess(d.region["y"], 0.35)
+        self.assertTrue(d.region["x"] < 0.5 < d.region["x"] + d.region["w"])
+
+    def test_coinciden(self):
+        a = {"x": 0.1, "y": 0.1, "w": 0.2, "h": 0.2}
+        self.assertTrue(malla.coinciden(a, {"x": 0.15, "y": 0.15, "w": 0.05, "h": 0.05}))
+        self.assertFalse(malla.coinciden(a, {"x": 0.6, "y": 0.6, "w": 0.1, "h": 0.1}))
+        self.assertAlmostEqual(malla.iou(a, a), 1.0)
 
 
 class PipelineTests(unittest.TestCase):

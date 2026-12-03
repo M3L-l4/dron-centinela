@@ -4,52 +4,39 @@
 {% block contenido %}
 <main class="ct-main">
   <header class="ct-topbar">
-    <div>
+    <div class="ct-topbar-text">
+      <p class="ct-eyebrow"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5 3.5 6.5v13l5.500-2 6 2 5.500-2v-13l-5.500 2z"/><path d="M9 4.5v13M15 6.5v13"/></svg>Mapa de la casa sombra {% include "interfaz/parciales/etiqueta_demo.html" %}</p>
       <h1 class="ct-page-title">Zonas e hileras</h1>
       <p class="ct-page-sub">Casa sombra · {{ casa_sombra }}</p>
     </div>
-    <div class="ct-field">
-      <div class="ct-input" role="button" aria-label="Elegir vuelo"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17"/><path d="M8 3v4"/><path d="M16 3v4"/></svg><span>Vuelo del {{ vuelo|date:"d b Y" }}</span><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></div>
+    <div class="ct-topbar-actions">
+      {% include "interfaz/parciales/selector_vuelo.html" %}
+      {% if url_descargar %}<a class="btn btn-primary ct-btn ct-btn--descargar" id="descargar-reporte" href="{{ url_descargar }}" title="PDF con las hileras que hay que revisar en este vuelo"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 10.5 12 15l4.5-4.5"/><path d="M4.5 19.5h15"/></svg>Descargar reporte</a>{% endif %}
     </div>
   </header>
+  {% include "interfaz/parciales/aviso_vuelo.html" %}
 
-  <div class="ct-row">
-    <section class="ct-card" style="flex:1">
-      <div class="ct-card-head">
-        <h2 class="ct-card-title">Casa sombra · {{ mapa|length }} zonas, 24 hileras</h2>
-        <div class="ct-legend" aria-label="Niveles de alerta">
-          <span class="ct-legend-item"><i class="ct-swatch ct-swatch--ok"></i>Normal</span>
-          <span class="ct-legend-item"><i class="ct-swatch ct-swatch--warn"></i>Observación</span>
-          <span class="ct-legend-item"><i class="ct-swatch ct-swatch--danger"></i>Acción inmediata</span>
-        </div>
+  <div class="ct-layout ct-layout--zona">
+    <section class="ct-card ct-zonas-mapa">
+      <div class="ct-leyenda-estados" aria-label="Estados de las hileras">
+        <span class="ct-estado ct-estado--ok">Normal</span>
+        <span class="ct-estado ct-estado--warn">Observación</span>
+        <span class="ct-estado ct-estado--danger">Acción inmediata</span>
+        <span class="ct-estado ct-estado--sin">Sin clasificar</span>
       </div>
-      <svg class="ct-map" id="mapa-zonas" viewBox="0 0 712 738" aria-label="Mapa de la casa sombra por hileras">
-        <defs><pattern id="ct-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="hatch" width="2.500" height="7"/></pattern></defs>
-        <rect class="wall" x="1.500" y="1.500" width="709" height="735" rx="6"/>
-        <rect class="wall-in" x="7.500" y="7.500" width="697" height="723" rx="3"/>
-        <rect class="aisle" x="8.500" y="353.0" width="695" height="32"/>
-        <text class="map-sub" x="356.0" y="373.5" text-anchor="middle">Pasillo central</text>
-        <rect class="door" x="0" y="353.0" width="9" height="32"/>
-        <text class="map-sub" x="20" y="373.5">Acceso</text>
-        {% for z in mapa %}
-        <a class="zone" href="?zona={{ z.codigo }}" data-zona="{{ z.codigo }}" aria-label="Zona {{ z.codigo }} · {{ z.nivel|texto_nivel }}"{% if z.seleccionada %} aria-current="true"{% endif %}>
-          <rect class="sel" x="{{ z.sel_x }}" y="{{ z.sel_y }}" width="167.5" height="325.0" rx="8"/>
-          <text class="zone-label{% if z.seleccionada %} zone-label--sel{% endif %}" x="{{ z.x }}" y="{{ z.y_etiqueta }}">Zona {{ z.codigo }}</text>
-          <text class="map-sub" x="{{ z.x_sub }}" y="{{ z.y_etiqueta }}" text-anchor="end">Hileras {{ z.primera }}–{{ z.ultima }}</text>
-          {% for h in z.hileras %}
-          <rect class="row row--{{ h.nivel }}" x="{{ h.x }}" y="{{ z.y_hilera }}" width="20.2" height="279.0" rx="3"><title>Zona {{ z.codigo }} · Hilera {{ h.numero }}</title></rect>
-          {% if h.nivel == "warn" %}<path class="glyph--warn" d="{{ h.triangulo }}"/><path class="glyph-mark--warn" d="{{ h.marca_warn }}"/>
-          {% elif h.nivel == "danger" %}<rect class="row-hatch" x="{{ h.x }}" y="{{ z.y_hilera }}" width="20.2" height="279.0" rx="3"/><circle class="glyph--danger" cx="{{ h.cx }}" cy="{{ h.cy }}" r="10.500"/><path class="glyph-mark--danger" d="{{ h.marca_danger }}"/>{% endif %}
-          {% endfor %}
-        </a>
-        {% endfor %}
-      </svg>
-      <p class="ct-card-foot">Toca una zona para ver su detalle. El borde azul marca la zona seleccionada.</p>
+      <nav class="ct-mapa" id="mapa-zonas" data-fecha="{{ fecha_param }}" aria-label="Mapa de la casa sombra por hileras">
+        <p class="ct-mapa-tramo"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 6 20l6-3.5 6 3.5z"/></svg>Tramo norte (viento costero)</p>
+        <div class="ct-mapa-fila">{% for z in mapa_norte %}{% include "interfaz/parciales/zona_mapa.html" %}{% endfor %}</div>
+        <div class="ct-mapa-pasillo"><span class="ct-mapa-acceso"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20.5V4.5a1 1 0 0 1 1-1h9v17"/><path d="M15 3.5l4 1.5v15l-4 .5"/><path d="M12 12h.01"/></svg>Acceso</span><span class="ct-mapa-pasillo-texto">••• Pasillo central de manejo •••</span><span></span></div>
+        <div class="ct-mapa-fila">{% for z in mapa_sur %}{% include "interfaz/parciales/zona_mapa.html" %}{% endfor %}</div>
+      </nav>
+      <div class="ct-selector-hileras" id="hileras-zona">{% include "interfaz/parciales/hileras_zona.html" %}</div>
     </section>
-    <aside class="ct-card ct-aside ct-aside--zona" id="panel-zona" aria-live="polite">
-      {% include "interfaz/parciales/panel_zona.html" %}
+    <aside class="ct-card ct-inspeccion" id="panel-zona" aria-live="polite">
+      {% if zona %}{% include "interfaz/parciales/panel_zona.html" %}{% else %}<p class="ct-caption">No hay zonas en la base de datos. Ejecuta <code>python manage.py cargar_demo</code>.</p>{% endif %}
     </aside>
   </div>
 </main>
 {% endblock %}
-{% block scripts %}<script src="{% static 'interfaz/js/zonas.js' %}"></script>{% endblock %}
+{% block scripts %}<script src="{% static 'interfaz/js/zoom.js' %}?v=5"></script>
+<script src="{% static 'interfaz/js/zonas.js' %}?v=4"></script>{% endblock %}

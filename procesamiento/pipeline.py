@@ -10,8 +10,9 @@ import statistics
 
 import numpy as np
 
-from . import alineacion, calibracion, dano_foliar, filas, indices, mascara
+from . import alineacion, calibracion, dano_foliar, filas, indices, mascara, oidio
 from .lectura import leer_banda, leer_rgb, leer_xmp, numero
+from .texto import decimal
 
 BANDAS_MS = ("G", "R", "RE", "NIR")
 
@@ -56,12 +57,21 @@ def analizar_disparo(archivos, config):
         candidatos = alineacion.candidatos_centro_optico(*delta, cfg_al.get("signo_centro_optico", "auto"))
         if delta != (None, None) and cfg_al.get("signo_centro_optico", "auto") == "auto":
             candidatos.append(np.eye(3))
-        registro = alineacion.registrar(cal[referencia], cal[banda], cfg_al, candidatos)
+        registro = alineacion.registrar(cal[referencia], cal[banda], cfg_al, candidatos, nombre_banda=banda)
         resultado["calidad"][banda] = None if np.isnan(registro.correlacion) else round(registro.correlacion, 4)
         matrices[banda] = registro.matriz
         if not registro.confiable:
             motivos.append(f"{banda}: {registro.motivo}")
         alineadas[banda] = alineacion.aplicar(cal[banda], registro.matriz, forma)
+
+    # Control cruzado: RE y NIR se alinean por separado contra R; si las dos quedaron bien, coinciden entre sí.
+    umbral_cruce = cfg_al.get("umbral_cruce_re_nir")
+    if not motivos and umbral_cruce is not None and {"RE", "NIR"} <= set(alineadas) and referencia not in ("RE", "NIR"):
+        cruce = alineacion.correlacion(alineadas["RE"], alineadas["NIR"], cfg_al)
+        resultado["cruce_re_nir"] = None if np.isnan(cruce) else round(cruce, 4)
+        if np.isnan(cruce) or cruce < float(umbral_cruce):
+            motivos.append(f"RE y NIR no coinciden entre sí tras alinearlas "
+                           f"({'sin dato' if np.isnan(cruce) else decimal(cruce, 3)} < {decimal(float(umbral_cruce))})")
 
     if motivos:
         resultado["motivo"] = "no confiable · " + "; ".join(motivos)
@@ -82,7 +92,7 @@ def analizar_disparo(archivos, config):
         import cv2
 
         gris = cv2.cvtColor(previa, cv2.COLOR_BGR2GRAY).astype(np.float32)
-        registro = alineacion.registrar(cal["G"], gris, cfg_al, [np.eye(3)])
+        registro = alineacion.registrar(cal["G"], gris, cfg_al, [np.eye(3)], nombre_banda="RGB")
         resultado["calidad"]["RGB"] = None if np.isnan(registro.correlacion) else round(registro.correlacion, 4)
         if registro.confiable:
             matriz_rgb = inicial @ registro.matriz @ matrices["G"]
@@ -120,11 +130,15 @@ def analizar_disparo(archivos, config):
     resultado["indices"] = indices.resumen(mapas, veg & region)
     if bgr is not None:
         dosel = mascara.dosel(veg, cfg_m) & region
-        dano = dano_foliar.medir(bgr, dosel, config["dano_foliar"], validos)
+        dano = dano_foliar.medir(bgr, dosel, config["dano_foliar"], validos,
+                                 vegetacion=veg if resultado["mascara"] == "exg_exr" else None)
         regiones = [alineacion.transformar_recuadro(r, matriz_rgb, rgb.shape) | {"etiqueta": dano.etiqueta}
                     for r in dano.regiones]
         resultado["dano"] = {"porcentaje": dano.porcentaje, "regiones": regiones,
                              "etiqueta": dano.etiqueta, "metodo": dano.metodo}
+        if "oidio" in config:
+            blancas = oidio.medir(bgr, dosel, config["oidio"], validos)
+            resultado["oidio"] = {"porcentaje": blancas.porcentaje, "manchas": len(blancas.regiones)}
     resultado["confiable"] = True
     resultado["motivo"] = "; ".join(notas)
     return resultado
@@ -147,4 +161,6 @@ def agregar_hilera(analisis):
     danos = [a["dano"]["porcentaje"] for a in validos if a.get("dano")]
     salida["dano"] = round(statistics.mean(danos), 2) if danos else None
     salida["manchas"] = any(a.get("dano") and a["dano"]["regiones"] for a in validos)
+    blancas = [a["oidio"]["porcentaje"] for a in validos if a.get("oidio")]
+    salida["oidio"] = round(statistics.mean(blancas), 2) if blancas else None
     return salida

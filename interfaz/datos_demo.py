@@ -124,6 +124,7 @@ ZONAS = [
 
 # Inicio
 ULTIMOS_ANALISIS = ["A-4", "B-4", "A-3", "B-3", "A-2"]
+ESTADO_ULTIMOS_ANALISIS = {"texto": "Completado", "tono": "ok"}
 COMPARACION_VUELO_ANTERIOR = "Desde el vuelo del 05 oct: 1 hilera empeoró, 1 es nueva y 2 volvieron a normal."
 MALLA = {"fecha": date(2026, 10, 5), "fotos": 36, "estado": "por_revisar"}
 

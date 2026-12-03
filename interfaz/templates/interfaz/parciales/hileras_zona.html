@@ -1,0 +1,15 @@
+{% load centinela %}{% comment %}Debajo del mapa: las hileras de la zona elegida para abrir su inspección, y el estado de la
+hilera elegida. zonas.js lo cambia junto con el panel al elegir otra zona o hilera.{% endcomment %}
+{% if zona %}
+<div class="ct-selector-hileras-cabeza">
+  <h3 class="ct-selector-hileras-titulo"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9.2 4.5v15M14.8 4.5v15"/></svg>Hileras zona {{ zona.codigo }}</h3>
+  <span class="ct-pill ct-pill--ok">{{ zona.hileras|length }} hileras</span>
+</div>
+<div class="ct-chips ct-chips--zona">
+  {% for h in zona.hileras %}<a class="ct-chip{% if h.nivel != 'ok' %} ct-chip--{{ h.nivel }}{% endif %}{% if hilera_sel.numero == h.numero %} ct-chip--sel{% endif %}" href="?zona={{ zona.codigo }}&amp;hilera={{ h.numero }}{% if fecha_param %}&amp;fecha={{ fecha_param }}{% endif %}" data-zona="{{ zona.codigo }}" data-hilera="{{ h.numero }}" aria-label="Hilera {{ h.numero }} · {{ h.nivel|texto_nivel }}" title="Hilera {{ h.numero }} · {{ h.nivel|texto_nivel }}"{% if hilera_sel.numero == h.numero %} aria-current="true"{% endif %}>{{ h.numero }}</a>{% endfor %}
+</div>
+<p class="ct-selector-hileras-estado">
+  {% if hilera_sel %}<span>Estado hilera seleccionada ({{ hilera_sel.numero }}):</span>{% include "interfaz/parciales/badge.html" with nivel=hilera_sel.nivel %}
+  {% else %}<span>Elige una hilera para ver su inspección. Estado de la zona:</span>{% include "interfaz/parciales/badge.html" with nivel=zona.nivel %}{% endif %}
+</p>
+{% endif %}

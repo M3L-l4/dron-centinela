@@ -1,0 +1,59 @@
+{% load centinela %}
+{% if sector %}
+<section class="ct-card">
+  <div class="ct-card-head">
+    <div>
+      <h2 class="ct-card-title"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 17 5-5 4 4 3-3 4.5 4.5"/></svg>Fotografías del sector</h2>
+      <p class="ct-card-sub">Elige una para verla en el visor</p>
+    </div>
+    <span class="ct-pill">{{ fotos|length }} foto{{ fotos|length|pluralize }}</span>
+  </div>
+  {% if fotos %}
+  <ul class="ct-fotos" aria-label="Fotografías del sector">
+    {% for f in fotos %}
+    <li><a class="ct-foto{% if f.danos %} ct-foto--danos{% endif %}" href="?fecha={{ fecha|date:'Y-m-d' }}&amp;sector={{ sector.codigo }}&amp;imagen={{ f.id }}{% if comparar %}&amp;comparar=1{% endif %}" data-conservar-scroll{% if f.id == imagen.id %} aria-current="true"{% endif %} aria-label="Foto {{ f.numero }}{% if f.danos %} · {{ f.danos }} rotura{{ f.danos|pluralize }}{% endif %}">
+      <span class="ct-foto-mini">{% if f.url %}<img src="{{ f.url }}" alt="">{% endif %}<span>{{ f.numero }}</span></span>
+      <span class="ct-foto-texto">
+        <b>Foto {{ f.numero }}</b>
+        <span class="ct-foto-archivo">{{ f.obj.ruta_original|nombre_archivo }}</span>
+        <span class="ct-foto-estado">{% if f.danos %}<i class="ct-dot ct-dot--danger" aria-hidden="true"></i>{{ f.danos }} rotura{{ f.danos|pluralize }}{% else %}<i class="ct-dot" aria-hidden="true"></i>Sin roturas{% endif %}{% if not f.obj.vuelo.es_captura_dron %} · sin dron{% endif %}</span>
+      </span>
+    </a></li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="ct-caption">Este sector no tiene fotografías en el vuelo elegido.</p>
+  {% endif %}
+</section>
+
+<section class="ct-card">
+  <div class="ct-card-head">
+    <div>
+      <h2 class="ct-card-title"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></svg>Detecciones en {{ sector.codigo }}{% if imagen %} · foto {{ imagen.numero }}{% endif %}</h2>
+      <p class="ct-card-sub">{% if detecciones %}{{ detecciones_pendientes }} por confirmar · {{ detecciones_resueltas }} resuelta{{ detecciones_resueltas|pluralize }}{% else %}Roturas detectadas o marcadas en la foto del visor{% endif %}</p>
+    </div>
+    <span class="ct-pill">{{ detecciones|length }}</span>
+  </div>
+  {% if detecciones %}
+  <ul class="ct-list ct-detecciones">
+    {% for d in detecciones %}
+    <li class="ct-list-item ct-deteccion-item ct-deteccion-item--{{ d.tono }}{% if d.pendiente %} ct-deteccion-item--pend{% endif %}{% if d.descartado %} ct-deteccion-item--descartada{% endif %}">
+      <div class="ct-deteccion">
+        <p class="ct-list-title">{% include "interfaz/parciales/badge.html" with nivel=d.tono texto=d.obj.get_severidad_display %} <span>{{ d.obj.get_origen_display }}</span></p>
+        <p class="ct-list-sub">{{ d.obj.get_estado_display }}{% if d.obj.confianza is not None %} · confianza {{ d.confianza }}{% endif %}</p>
+        {% if d.obj.nota %}<p class="ct-caption">{{ d.obj.nota }}</p>{% endif %}
+      </div>
+      {% if d.resoluble %}
+      <div class="ct-acciones ct-acciones--mini">
+        <form method="post" action="{% url 'interfaz:malla_confirmar' d.id %}" data-conservar-scroll>{% csrf_token %}<button type="submit" class="btn btn-primary ct-btn">Confirmar</button></form>
+        <form method="post" action="{% url 'interfaz:malla_descartar' d.id %}" data-conservar-scroll>{% csrf_token %}<button type="submit" class="btn btn-outline-primary ct-btn">Descartar</button></form>
+      </div>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="ct-caption">{% if imagen %}Sin detecciones en esta foto.{% if fotos|length > 1 %} Cambia de foto para ver las demás.{% endif %}{% else %}Sin detecciones en este sector.{% endif %}</p>
+  {% endif %}
+</section>
+{% endif %}

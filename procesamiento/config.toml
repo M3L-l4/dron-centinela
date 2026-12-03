@@ -26,7 +26,17 @@ panel = {}
 [alineacion]
 banda_referencia = "R"
 umbral_ecc = 0.70          # PROVISIONAL (SUPUESTO S4): bajo esta correlación el disparo es "no confiable".
+                           # Vale para G y para la RGB (visible contra visible).
                            # No bajarlo para aceptar tomas oblicuas; recalibrar con `manage.py reporte_alineacion`.
+# Umbral propio de cada banda (si no está aquí, vale umbral_ecc). La ECC de una alineación correcta depende
+# de la banda: frente a R, la vegetación tiene otra textura en RE y sobre todo en NIR, y la RGB es otra
+# cámara, a otra distancia de las plantas. PROVISIONAL, calibrado con el primer vuelo cenital real
+# (23-11-2026, 39 disparos a ~3,4 m de altura): alineaciones correctas (revisadas a la vista) dieron
+# G 0,68 a 0,86, RE 0,43 a 0,58, NIR 0,24 a 0,41 y RGB 0,51 a 0,56; con bandas de otro disparo, 0,13 a 0,16.
+umbral_ecc_banda = { G = 0.60, RE = 0.35, NIR = 0.22, RGB = 0.40 }
+# Control cruzado: RE y NIR, ya alineadas cada una con R, deben coincidir entre sí (son espectralmente
+# parecidas). PROVISIONAL: en el mismo vuelo dio 0,67 a 0,72; con una banda de otro disparo, 0,08 a 0,28.
+umbral_cruce_re_nir = 0.45
 escala_gruesa = 0.25       # paso grueso: prueba los puntos de partida a esta escala
 iteraciones_gruesa = 100
 escala = 0.5               # PROVISIONAL: paso fino; la ECC se calcula a esta escala para acelerar
@@ -62,10 +72,24 @@ k = 4                      # grupos de K-means
 area_minima_px = 30        # HEURÍSTICA: manchas más chicas no se reportan como región
 max_regiones = 3
 etiqueta = "Anomalía detectada"
+# Solo hojas (PROVISIONAL, en píxeles del marco multiespectral de 2592 de ancho, vuelo a ~3,4 m de altura;
+# revisado a la vista con el vuelo real del 23-11-2026, donde tallos y frutos se contaban como daño;
+# en fotos de otro ancho las medidas se escalan en proporción):
+ancho_referencia_px = 2592
+apertura_hoja_px = 21      # lo más delgado que esto (tallos, pecíolos) no es hoja
+hueco_hoja_max_px = 4000   # manchas encerradas por la hoja de hasta esta área son parte de la hoja
+margen_hoja_px = 3         # borde de hoja que se incluye (más ancho ya toma suelo entre las hojas)
+apertura_dano_px = 5       # manchas o trazos más delgados que esto no se cuentan
+fruto_area_min_px = 1500   # mancha amarilla de al menos esta área ...
+fruto_redondez_min = 0.85  # ... y esta redondez (1 = círculo) es un fruto, no una hoja
+fruto_solidez_min = 0.90   # ... o así de lisa y convexa (fruto cortado por el borde de la foto)
+fruto_saturacion_min = 155 # mancha amarilla con saturación mediana (0-255) de al menos esto: fruto (tomate
+                           # amarillo); en el vuelo real los frutos dieron 166-194 y los tallos ~112.
+                           # Las manchas cafés (necrosis) se cuentan siempre, aunque sean redondas.
 
 [dano_foliar.clorosis]     # PROVISIONAL, escala HSV de OpenCV (H 0-179)
 h_min = 20
-h_max = 34
+h_max = 32                 # era 34: en el vuelo real los tallos verde pálido caen en H 33-34
 s_min = 60
 v_min = 80
 v_max = 255
@@ -77,8 +101,40 @@ s_min = 50
 v_min = 40
 v_max = 180
 
+[oidio]
+# Posibles manchas de oídio en la foto RGB, solo por color (procesamiento/oidio.py). Todo PROVISIONAL:
+# no se calibró con fotos de oídio de esta casa sombra. Escala HSV de OpenCV (S y V de 0 a 255); las medidas
+# en píxeles son para el marco de 2592 de ancho y se escalan en proporción. El % mínimo para avisar
+# está en umbrales.toml ([oidio] porcentaje_minimo).
+ancho_referencia_px = 2592
+desenfoque_px = 5          # lado del desenfoque gaussiano previo (impar; quita el ruido del sensor)
+v_min = 170                # brillo mínimo: el polvillo blanco es claro
+v_max = 250                # sobre esto es un brillo de la luz en la hoja, no una mancha
+margen_brillo_px = 3       # alrededor de un brillo tampoco se cuenta (su borde suavizado queda gris claro)
+s_max = 40                 # saturación máxima: blanco o gris, casi sin color
+area_minima_px = 60        # manchas más chicas no cuentan (puntos de luz, ruido)
+hueco_max_px = 4000        # huecos del dosel de hasta esta área se analizan (ahí suele estar la mancha)
+max_regiones = 3
+
 [miniaturas]
 lado = 640
 
 [proceso]
 intervalo_segundos = 60
+
+[malla]
+# Detector de roturas sin entrenamiento (procesamiento/malla.py). Todo PROVISIONAL: ajustado con
+# 23 fotos de celular de nov. 2026; recalibrar con `python manage.py evaluar_malla`.
+lado_analisis = 800          # px del lado mayor con que se analiza la foto
+sigma_trama = 2.0            # px; difumina la trama fina de la malla
+ventana_fondo = 0.25         # fracción del lado mayor; mediana que estima el tono de la malla
+z_segmentar = 3.5            # contraste (MAD) para recortar la mancha oscura
+z_rotura = 7.0               # contraste medio mínimo para reportarla como rotura
+area_min = 0.0006            # fracción de la foto; más chico es ruido o un hilo
+area_max = 0.12              # fracción de la foto; más grande suele ser sombra o fondo
+grosor_min = 0.010           # fracción del lado mayor; más delgado es un hilo suelto
+costura_alargado = 3.0       # largo/ancho mínimo de una puntada
+costura_angulo = 15          # grados de tolerancia para "misma orientación y mismo eje"
+costura_separacion = 4.0     # distancia máxima entre puntadas, en largos de puntada
+area_moderada = 0.005        # fracción de la foto desde la que se sugiere MODERADA
+area_grave = 0.02            # fracción de la foto desde la que se sugiere GRAVE

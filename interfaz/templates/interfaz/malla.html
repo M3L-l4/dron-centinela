@@ -1,0 +1,95 @@
+{% extends "interfaz/base.html" %}
+{% load static %}
+{% block titulo %}Malla antiáfido{% endblock %}
+{% block contenido %}
+<main class="ct-main">
+  <header class="ct-topbar">
+    <div class="ct-topbar-text">
+      <p class="ct-eyebrow"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 4.5 6.5v5.2c0 4.3 3.1 7.6 7.5 8.8 4.4-1.2 7.5-4.5 7.5-8.8V6.5z"/><path d="M9 9.5v7M12 9v8.5M15 9.5v7M7 12h10"/></svg>Integridad de la malla {% if datos_demo %}<span class="ct-badge ct-badge--demo" id="etiqueta-demo" title="Vuelo creado con python manage.py cargar_demo_malla"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5"/><path d="M12 8v.01"/></svg>DEMO · datos de demostración</span>{% endif %}</p>
+      <h1 class="ct-page-title">Malla antiáfido</h1>
+      <p class="ct-page-sub">Casa sombra · {{ casa_sombra }} · techo y laterales</p>
+    </div>
+    <div class="ct-topbar-actions">
+      {% include "interfaz/parciales/selector_vuelo.html" %}
+      {% if url_descargar %}<a class="btn btn-primary ct-btn ct-btn--descargar" id="descargar-reporte" href="{{ url_descargar }}" title="PDF con las roturas de la malla que falta reparar"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 10.5 12 15l4.5-4.5"/><path d="M4.5 19.5h15"/></svg>Descargar reporte</a>{% endif %}
+    </div>
+  </header>
+
+  {% if messages %}
+  <div class="ct-avisos" aria-live="polite">
+    {% for m in messages %}
+    <div class="alert alert-{% if m.level_tag == 'error' %}danger{% else %}{{ m.level_tag|default:'success' }}{% endif %} fade show" role="{% if m.level_tag == 'error' %}alert{% else %}status{% endif %}"{% if m.level_tag != 'error' %} data-autocerrar{% endif %}>{% if m.level_tag == 'error' %}{% include "interfaz/parciales/badge.html" with nivel="danger" texto="No se guardó" %}{% else %}{% include "interfaz/parciales/badge.html" with nivel="ok" texto="Guardado" %}{% endif %}<span>{{ m }}</span><button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar aviso"></button></div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if not fecha %}
+  <section class="ct-card">
+    <div class="ct-vacio">
+      <svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5h3l1.5-2h7L17 8.5h3v10H4z"/><circle cx="12" cy="13.5" r="3"/></svg>
+      <p class="ct-list-title">Aún no hay vuelos exteriores procesados</p>
+      <p class="ct-caption">Sube las fotos de la malla en Cargas (vuelo exterior); el análisis empieza solo.</p>
+    </div>
+  </section>
+  {% else %}
+  <section class="ct-card">
+    <div class="ct-card-head">
+      <div>
+        <h2 class="ct-card-title"><svg class="ct-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M9.2 3.5v17M14.8 3.5v17M3.5 9.2h17M3.5 14.8h17"/></svg>Estructura de la casa sombra</h2>
+        <p class="ct-card-sub">Vista en planta · 4 laterales y 6 paños de techo de oeste a este. Toca un sector para revisarlo.</p>
+      </div>
+      <div class="ct-legend ct-legend--chips" aria-label="Estados de los sectores">
+        <span class="ct-legend-item"><i class="ct-swatch ct-swatch--sin"></i>Sin fotos</span>
+        <span class="ct-legend-item"><i class="ct-swatch ct-swatch--revisar"></i>Por revisar</span>
+        <span class="ct-legend-item"><i class="ct-swatch ct-swatch--ok"></i>Sin daños</span>
+        <span class="ct-legend-item"><i class="ct-swatch ct-swatch--warn"></i>Leve o moderado</span>
+        <span class="ct-legend-item"><i class="ct-swatch ct-swatch--danger"></i>Grave</span>
+      </div>
+    </div>
+    <div class="ct-malla-cuerpo">
+    {% include "interfaz/parciales/esquema_malla.html" %}
+    {% if resumen %}
+    <div class="ct-resumen-malla" aria-label="Resumen de sectores del vuelo">
+      <div><span class="ct-caption">Sectores con fotos</span><b>{{ resumen.total }} <span class="ct-caption">de {{ sectores|length }}</span></b></div>
+      <div class="ct-resumen--revisar"><span class="ct-caption">Por revisar</span><b>{{ resumen.conteo.por_revisar }}</b></div>
+      <div class="ct-resumen--ok"><span class="ct-caption">Sin daños</span><b>{{ resumen.conteo.sin_danos }}</b></div>
+      <div{% if resumen.conteo.con_danos %} class="ct-resumen--danger"{% endif %}><span class="ct-caption">Con daños</span><b>{{ resumen.conteo.con_danos }}</b></div>
+    </div>
+    {% endif %}
+    </div>
+  </section>
+
+  <div class="ct-layout ct-layout--detalle" id="detalle-sector">
+    <section class="ct-card" id="panel-sector" aria-label="Sector seleccionado">
+      {% include "interfaz/parciales/panel_sector.html" %}
+    </section>
+    <div class="ct-stack">
+      {% include "interfaz/parciales/sector_fotos.html" %}
+    </div>
+  </div>
+  {% if comparar %}
+  <section class="ct-card" id="comparacion" aria-label="Comparación con el vuelo anterior">
+    <div class="ct-card-head">
+      <div>
+        <h2 class="ct-card-title">Sector {{ sector.codigo }} · comparación con el vuelo anterior</h2>
+        <p class="ct-card-sub">La misma vista del sector en dos vuelos exteriores</p>
+      </div>
+      <a class="btn btn-outline-primary ct-btn ct-btn--sm" href="{{ url_sin_comparar }}">Cerrar comparación</a>
+    </div>
+    <div class="ct-compara">
+      <figure>
+        {% include "interfaz/parciales/visor_malla.html" with foto=previa vacio="No hay un vuelo exterior anterior con fotos de este sector." %}
+        <figcaption class="ct-caption mt-2">{% if previa %}Vuelo anterior · {{ previa.fecha|date:"d b Y" }}{% else %}Vuelo anterior{% endif %}</figcaption>
+      </figure>
+      <figure>
+        {% include "interfaz/parciales/visor_malla.html" with foto=imagen %}
+        <figcaption class="ct-caption mt-2">Vuelo actual · {{ imagen.fecha|date:"d b Y" }} · foto {{ imagen.numero }}</figcaption>
+      </figure>
+    </div>
+  </section>
+  {% endif %}
+  {% endif %}
+</main>
+{% endblock %}
+{% block scripts %}<script src="{% static 'interfaz/js/malla.js' %}?v=3"></script>
+<script src="{% static 'interfaz/js/zoom.js' %}?v=5"></script>{% endblock %}
