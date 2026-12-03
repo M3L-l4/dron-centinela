@@ -4,9 +4,21 @@ Sistema de monitoreo aéreo preventivo del cultivo de tomate en casa sombra (Pam
 
 **Integrantes:** Melisa Huanca y Katalina Oviedo.
 
+Documentación completa (modelo de datos, flujo de procesamiento, limitaciones conocidas): [wiki del proyecto en Redmine](http://pomerape.uta.cl/redmine/projects/farmbot-2026-1/wiki).
+
 ## Tecnologías
 
 Python, Django, PostgreSQL, Bootstrap, Chart.js y Playwright (PDF de los reportes).
+
+## Pantallas de la plataforma web
+
+| Pantalla | Qué muestra |
+|---|---|
+| **Inicio** | Estado general del cultivo: disparos analizados, zonas evaluadas, hileras sin alertas y alertas de sanidad, más las hileras que requieren revisión. |
+| **Zonas e hileras** | Mapa de la casa sombra con el nivel de cada hilera; panel de detalle con índices (NDVI, NDRE, daño foliar, cobertura) y posible diagnóstico. Botón "Descargar reporte" (PDF con las hileras a revisar). |
+| **Malla antiáfido** | Visor de fotos por sector (techo y laterales), con las detecciones automáticas y manuales de roturas. Permite confirmar/descartar detecciones, marcar roturas a mano y marcar un sector sin daños. Botón "Descargar reporte" (PDF con las roturas pendientes). |
+| **Carga de imágenes** | Formulario para subir las fotos de cada vuelo, con detección automática de si son del dron, y tabla de cargas con su estado de análisis. |
+| **Análisis** | Tendencia del cultivo (con hipótesis de la causa) y seguimiento post-intervención (compara una hilera antes y después de un tratamiento), como acordeones. Ya no se descarga como PDF desde aquí — los reportes se descargan desde Zonas e hileras y Malla antiáfido. |
 
 ## Instalación (Windows)
 
@@ -56,6 +68,10 @@ python manage.py reporte_alineacion
 
 `reporte_alineacion` muestra la correlación ECC por vuelo, disparo y banda, para recalibrar el
 umbral con vuelos cenitales reales.
+
+**Manchas de oídio** (`procesamiento/oidio.py`). Detección adicional solo por color, sin
+entrenamiento, que busca píxeles blanquecinos/grisáceos dentro del dosel de la hilera. Es una pista
+más para revisar en terreno, no un diagnóstico, y no distingue plagas de insectos específicas.
 
 **Roturas de la malla.** Los vuelos exteriores pasan por un detector sin entrenamiento que marca
 las roturas más oscuras que la malla como *pendientes de revisar* en la pestaña Malla (no detecta
