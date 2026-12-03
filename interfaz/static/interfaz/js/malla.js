@@ -4,13 +4,39 @@
   // Al elegir un sector o una foto (o al confirmar, descartar o validar) la página se recarga: se guarda la
   // posición para volver al mismo lugar y que el detalle siga a la vista bajo el esquema.
   var CLAVE_SCROLL = "centinela-malla-scroll";
+  var MAX_REINTENTOS = 60;   // cuadros de animación (~1 s) esperando a que una foto lenta termine de cargar
+  var destino = null;
   try {
     var guardado = sessionStorage.getItem(CLAVE_SCROLL);
     if (guardado !== null) {
       sessionStorage.removeItem(CLAVE_SCROLL);
-      window.scrollTo(0, parseInt(guardado, 10) || 0);
+      destino = parseInt(guardado, 10) || 0;
     }
   } catch (e) { /* sin sessionStorage la página simplemente parte arriba */ }
+  if (destino !== null) {
+    // Lo maneja esta página: que el navegador no ponga su propia posición encima.
+    if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+    // Se espera al evento load (incluye las fotos): antes la página aún no tiene su alto final y el
+    // scroll quedaba corto. Si aun así no alcanza, se reintenta unos cuadros más.
+    var cancelado = false;
+    var cancelar = function () { cancelado = true; };   // si la persona ya empezó a moverse, no se le salta
+    ["wheel", "touchstart", "keydown", "mousedown"].forEach(function (tipo) {
+      window.addEventListener(tipo, cancelar, { once: true, passive: true });
+    });
+    var restaurar = function (intento) {
+      if (cancelado) return;
+      var maximo = document.documentElement.scrollHeight - window.innerHeight;
+      // "instant": Bootstrap activa scroll-behavior:smooth, y con eso la página se veía arriba y bajaba
+      // deslizándose hasta el lugar.
+      window.scrollTo({ top: Math.min(destino, maximo), left: 0, behavior: "instant" });
+      if (maximo < destino && intento < MAX_REINTENTOS) {
+        requestAnimationFrame(function () { restaurar(intento + 1); });
+      }
+    };
+    restaurar(MAX_REINTENTOS);   // ya, con lo que haya cargado (el script va al final de la página)
+    if (document.readyState === "complete") restaurar(0);
+    else window.addEventListener("load", function () { restaurar(0); }, { once: true });
+  }
   function guardarScroll() {
     try { sessionStorage.setItem(CLAVE_SCROLL, String(window.scrollY)); } catch (e) { /* sin almacenamiento */ }
   }
